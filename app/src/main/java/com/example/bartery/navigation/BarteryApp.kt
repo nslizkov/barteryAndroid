@@ -2,6 +2,10 @@ package com.example.bartery.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -17,6 +21,17 @@ import com.example.bartery.ui.splash.SplashScreen
 @Composable
 fun BarteryApp(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
+    var isAuthorized by remember { mutableStateOf(false) }
+
+    // Set up the auth required callback
+    LaunchedEffect(Unit) {
+        AppGraph.onAuthRequired = {
+            isAuthorized = false
+            navController.navigate(RootRoute.Auth.route) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -31,6 +46,7 @@ fun BarteryApp(modifier: Modifier = Modifier) {
                     }
                 },
                 onGoMain = {
+                    isAuthorized = true
                     navController.navigate(RootRoute.Main.route) {
                         popUpTo(RootRoute.Splash.route) { inclusive = true }
                     }
@@ -44,6 +60,7 @@ fun BarteryApp(modifier: Modifier = Modifier) {
                 vm.events.collect { event ->
                     when (event) {
                         AuthViewModel.Event.Authed -> {
+                            isAuthorized = true
                             navController.navigate(RootRoute.Main.route) {
                                 popUpTo(RootRoute.Auth.route) { inclusive = true }
                             }
@@ -55,7 +72,9 @@ fun BarteryApp(modifier: Modifier = Modifier) {
         }
 
         composable(RootRoute.Main.route) {
-            MainScreen()
+            if (isAuthorized) {
+                MainScreen()
+            }
         }
     }
 }

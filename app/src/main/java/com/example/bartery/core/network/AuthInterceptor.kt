@@ -8,6 +8,7 @@ import okhttp3.Response
 
 class AuthInterceptor(
     private val tokenStore: TokenStore,
+    private val onAuthRequired: (() -> Unit)? = null,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = runBlocking { tokenStore.tokenFlow.first() }
@@ -18,7 +19,14 @@ class AuthInterceptor(
                 }
             }
             .build()
-        return chain.proceed(request)
+        val response = chain.proceed(request)
+        
+        if (response.code == 401) {
+            runBlocking { tokenStore.clearToken() }
+            onAuthRequired?.invoke()
+        }
+        
+        return response
     }
 }
 

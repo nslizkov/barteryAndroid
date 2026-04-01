@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
@@ -24,12 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,7 +40,10 @@ import com.example.bartery.ui.tabs.HomeScreen
 import com.example.bartery.ui.tabs.ProfileScreen
 import com.example.bartery.ui.tabs.ProfileViewModel
 import com.example.bartery.ui.tabs.ProfileViewModelFactory
+import com.example.bartery.ui.tabs.SkillDetailScreen
 import com.example.bartery.ui.tabs.SkillsCatalogScreen
+import com.example.bartery.ui.tabs.SkillsCatalogViewModel
+import com.example.bartery.ui.tabs.SkillsCatalogViewModelFactory
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryGreen
 import com.example.bartery.ui.theme.BarteryTextMuted
@@ -71,7 +71,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
                     .background(BarteryBg)
                     .border(1.dp, BarteryTextMuted, androidx.compose.foundation.shape.RoundedCornerShape(0.dp))
                     .padding(vertical = 16.dp),
@@ -166,17 +165,29 @@ fun MainScreen(modifier: Modifier = Modifier) {
             navController = navController,
             startDestination = MainRoute.Profile.route,
             modifier = Modifier
-                .padding(innerPadding)
-                .windowInsetsPadding(WindowInsets.systemBars),
+                .padding(innerPadding),
         ) {
             composable(MainRoute.Home.route) { HomeScreen() }
-            composable(MainRoute.SkillsCatalog.route) { SkillsCatalogScreen() }
+            composable(MainRoute.SkillsCatalog.route) {
+                val currentUserId = profileViewModel.state.profile?.id
+                val skillsCatalogViewModel: SkillsCatalogViewModel = viewModel(
+                    factory = SkillsCatalogViewModelFactory(AppGraph.profileRepository, currentUserId)
+                )
+                SkillsCatalogScreen(
+                    navController = navController,
+                    viewModel = skillsCatalogViewModel,
+                )
+            }
             composable(MainRoute.Chats.route) { ChatsScreen() }
             composable(MainRoute.Profile.route) {
                 ProfileScreen(navController = navController, profileViewModel = profileViewModel)
             }
             composable(MainRoute.AddSkill.route) {
                 AddSkillScreen(onSkillAdded = { navController.popBackStack() }, viewModel = profileViewModel)
+            }
+            composable("skill_detail/{skillId}") { backStackEntry ->
+                val skillId = backStackEntry.arguments?.getString("skillId")?.toLongOrNull() ?: 0L
+                SkillDetailScreen(skillId = skillId)
             }
         }
     }

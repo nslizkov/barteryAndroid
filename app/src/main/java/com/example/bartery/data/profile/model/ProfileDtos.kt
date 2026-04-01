@@ -102,3 +102,21 @@ data class AddSkillResponse(
     @Json(name = "skill") val skill: SkillDto,
 )
 
+data class UserSkillCatalogDto(
+    @Json(name = "user_id") val userId: Long,
+    @Json(name = "skill_id") val skillId: Long?,
+    @Json(name = "type") val type: String,
+    @Json(name = "proficiency_level") val proficiencyLevel: Int? = null,
+    @Json(name = "description") val description: String? = null,
+    @Json(name = "created_at") val createdAt: String? = null,
+    @Json(name = "username") val username: String,
+    @Json(name = "full_name") val fullName: String? = null,
+    @Json(name = "avatar_url") val avatarUrl: String? = null,
+    @Json(name = "skill_name") val skillName: String? = null,
+    @Json(name = "category_name") val categoryName: String? = null,
+)
+
+data class UserSkillsCatalogResponse(
+    @Json(name = "user_skills") val userSkills: List<UserSkillCatalogDto> = emptyList(),
+)
+

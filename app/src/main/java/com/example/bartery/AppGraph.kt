@@ -17,6 +17,9 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 object AppGraph {
     private lateinit var appContext: Context
 
+    // Callback for when auth is required (401 received)
+    var onAuthRequired: (() -> Unit)? = null
+
     fun init(context: Context) {
         appContext = context.applicationContext
     }
@@ -38,7 +41,7 @@ object AppGraph {
             }
         }
         OkHttpClient.Builder()
-            .addInterceptor(AuthInterceptor(tokenStore))
+            .addInterceptor(AuthInterceptor(tokenStore, onAuthRequired = { onAuthRequired?.invoke() }))
             .addInterceptor(logging)
             .build()
     }

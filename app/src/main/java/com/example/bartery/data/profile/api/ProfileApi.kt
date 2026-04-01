@@ -10,6 +10,7 @@ import com.example.bartery.data.profile.model.SkillsResponse
 import com.example.bartery.data.profile.model.UpdateCallRequest
 import com.example.bartery.data.profile.model.UpdateProfileRequest
 import com.example.bartery.data.profile.model.UserProfileResponse
+import com.example.bartery.data.profile.model.UserSkillsCatalogResponse
 import com.example.bartery.data.profile.model.VideoCallDto
 import com.example.bartery.data.profile.model.VideoCallResponse
 import retrofit2.http.Body
@@ -38,6 +39,9 @@ interface ProfileApi {
 
     @GET("/api/skills")
     suspend fun getAllSkills(): SkillsResponse
+
+    @GET("/api/user-skills")
+    suspend fun getAllUserSkills(): UserSkillsCatalogResponse
 
     @GET("/api/reviews/{userId}")
     suspend fun getReviews(@Path("userId") userId: Long): ReviewsResponse

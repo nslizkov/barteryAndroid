@@ -502,7 +502,7 @@ private fun SkillItem(
                         fontSize = if (index < proficiency) {
                             androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
                         } else {
-                            androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)
+                            androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
                         }
                     )
                 }
@@ -804,7 +804,7 @@ internal fun timeOnPlatform(createdAt: String?): String? {
             }
             else -> {
                 val minutes = duration.toMinutes()
-                if (minutes > 0) "$minutes мин" else "Меньше минуты"
+                if (minutes > 0) "$minutes мин" else "< мин"
             }
         }
     } catch (e: Exception) {

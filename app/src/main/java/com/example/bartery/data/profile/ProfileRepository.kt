@@ -14,6 +14,7 @@ import com.example.bartery.data.profile.model.SkillsResponse
 import com.example.bartery.data.profile.model.UpdateCallRequest
 import com.example.bartery.data.profile.model.UpdateProfileRequest
 import com.example.bartery.data.profile.model.UserProfileResponse
+import com.example.bartery.data.profile.model.UserSkillCatalogDto
 import com.example.bartery.data.profile.model.VideoCallDto
 import com.example.bartery.data.profile.model.VideoCallResponse
 import com.squareup.moshi.Moshi
@@ -68,6 +69,20 @@ class ProfileRepository(
             is NetworkResult.Success -> NetworkResult.Success(result.value.skills)
             is NetworkResult.Error -> result
         }
+
+    suspend fun getAllUserSkills(): NetworkResult<List<UserSkillCatalogDto>> {
+        Log.d("Bartery-ProfileRepository", "getAllUserSkills called")
+        return when (val result = safeApiCall(moshi) { api.getAllUserSkills() }) {
+            is NetworkResult.Success -> {
+                Log.d("Bartery-ProfileRepository", "getAllUserSkills success, userSkills count=${result.value.userSkills.size}")
+                NetworkResult.Success(result.value.userSkills)
+            }
+            is NetworkResult.Error -> {
+                Log.e("Bartery-ProfileRepository", "getAllUserSkills error: ${result.message}")
+                result
+            }
+        }
+    }
 
     suspend fun getReviews(userId: Long): NetworkResult<ReviewsResponse> =
         safeApiCall(moshi) { api.getReviews(userId) }

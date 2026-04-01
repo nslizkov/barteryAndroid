@@ -26,5 +26,11 @@ class TokenStore(
             }
         }
     }
+
+    suspend fun clearToken() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(tokenKey)
+        }
+    }
 }
 
