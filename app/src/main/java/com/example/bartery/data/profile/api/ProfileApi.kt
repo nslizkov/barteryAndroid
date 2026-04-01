@@ -1,10 +1,22 @@
 package com.example.bartery.data.profile.api
 
+import com.example.bartery.data.profile.model.AddSkillRequest
+import com.example.bartery.data.profile.model.AddSkillResponse
+import com.example.bartery.data.profile.model.CreateCallRequest
+import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.ReviewsResponse
+import com.example.bartery.data.profile.model.SkillDto
+import com.example.bartery.data.profile.model.SkillsResponse
+import com.example.bartery.data.profile.model.UpdateCallRequest
 import com.example.bartery.data.profile.model.UpdateProfileRequest
 import com.example.bartery.data.profile.model.UserProfileResponse
+import com.example.bartery.data.profile.model.VideoCallDto
+import com.example.bartery.data.profile.model.VideoCallResponse
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PATCH
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
@@ -18,7 +30,25 @@ interface ProfileApi {
     @PUT("/api/users/me")
     suspend fun updateMyProfile(@Body request: UpdateProfileRequest): UserProfileResponse
 
+    @POST("/api/users/me/skills")
+    suspend fun addSkill(@Body request: AddSkillRequest): AddSkillResponse
+
+    @DELETE("/api/users/me/skills/{skillId}")
+    suspend fun deleteSkill(@Path("skillId") skillId: Long): DeleteSkillResponse
+
+    @GET("/api/skills")
+    suspend fun getAllSkills(): SkillsResponse
+
     @GET("/api/reviews/{userId}")
     suspend fun getReviews(@Path("userId") userId: Long): ReviewsResponse
+
+    @GET("/api/video-calls")
+    suspend fun getVideoCalls(): VideoCallResponse
+
+    @POST("/api/video-calls")
+    suspend fun createVideoCall(@Body request: CreateCallRequest): VideoCallResponse
+
+    @PATCH("/api/video-calls/{id}")
+    suspend fun updateVideoCall(@Path("id") id: Long, @Body request: UpdateCallRequest): VideoCallResponse
 }
 

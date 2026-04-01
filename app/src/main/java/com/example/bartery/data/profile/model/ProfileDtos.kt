@@ -21,7 +21,7 @@ data class UserProfileDto(
 )
 
 data class UserSkillDto(
-    @Json(name = "skill_id") val skillId: Long,
+    @Json(name = "skill_id") val skillId: Long?,
     @Json(name = "type") val type: String,
     @Json(name = "proficiency_level") val proficiencyLevel: Int? = null,
     @Json(name = "description") val description: String? = null,
@@ -33,6 +33,48 @@ data class UpdateProfileRequest(
     @Json(name = "full_name") val fullName: String? = null,
     @Json(name = "bio") val bio: String? = null,
     @Json(name = "avatar_url") val avatarUrl: String? = null,
+)
+
+data class AddSkillRequest(
+    @Json(name = "skill_id") val skillId: Long,
+    @Json(name = "type") val type: String,
+    @Json(name = "proficiency_level") val proficiencyLevel: Int? = null,
+    @Json(name = "description") val description: String? = null,
+)
+
+data class SkillDto(
+    @Json(name = "id") val skillId: Long?,
+    @Json(name = "name") val skillName: String?,
+    @Json(name = "category_name") val categoryName: String?,
+)
+
+data class SkillsResponse(
+    @Json(name = "skills") val skills: List<SkillDto> = emptyList(),
+)
+
+data class VideoCallResponse(
+    @Json(name = "calls") val calls: List<VideoCallDto> = emptyList(),
+)
+
+data class VideoCallDto(
+    @Json(name = "id") val id: Long,
+    @Json(name = "caller_id") val callerId: Long,
+    @Json(name = "callee_id") val calleeId: Long,
+    @Json(name = "started_at") val startedAt: String? = null,
+    @Json(name = "ended_at") val endedAt: String? = null,
+    @Json(name = "duration") val duration: Int? = null,
+    @Json(name = "status") val status: String? = null,
+    @Json(name = "other_username") val otherUsername: String? = null,
+    @Json(name = "other_name") val otherName: String? = null,
+    @Json(name = "other_avatar") val otherAvatar: String? = null,
+)
+
+data class CreateCallRequest(
+    @Json(name = "callee_id") val calleeId: Long,
+)
+
+data class UpdateCallRequest(
+    @Json(name = "status") val status: String,
 )
 
 data class ReviewsResponse(
@@ -50,5 +92,13 @@ data class ReviewDto(
     @Json(name = "reviewer_username") val reviewerUsername: String? = null,
     @Json(name = "reviewer_name") val reviewerName: String? = null,
     @Json(name = "reviewer_avatar") val reviewerAvatar: String? = null,
+)
+
+data class DeleteSkillResponse(
+    @Json(name = "message") val message: String,
+)
+
+data class AddSkillResponse(
+    @Json(name = "skill") val skill: SkillDto,
 )
 

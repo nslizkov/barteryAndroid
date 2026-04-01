@@ -23,10 +23,10 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://45.130.147.154:8080/\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://bartery.slizkov.ru:8080/\"")
         }
         release {
-            buildConfigField("String", "API_BASE_URL", "\"http://45.130.147.154:8080/\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://bartery.slizkov.ru:8080/\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

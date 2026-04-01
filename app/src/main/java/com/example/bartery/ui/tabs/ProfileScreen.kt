@@ -1,8 +1,10 @@
 package com.example.bartery.ui.tabs
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,13 +50,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.R
 import com.example.bartery.data.profile.model.ReviewDto
 import com.example.bartery.data.profile.model.UserProfileDto
 import com.example.bartery.data.profile.model.UserSkillDto
+import com.example.bartery.data.profile.model.VideoCallDto
+import com.example.bartery.navigation.MainRoute
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -63,10 +72,18 @@ import com.example.bartery.ui.theme.BarteryGreen
 import com.example.bartery.ui.theme.BarteryTabBg
 import com.example.bartery.ui.theme.BarteryTextMuted
 import com.example.bartery.ui.theme.BarteryTextPrimary
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
+import java.time.Duration
+import java.time.ZoneId
+import androidx.compose.ui.input.pointer.pointerInput
 
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
+    navController: NavController? = null,
     profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository)),
 ) {
     val state = profileViewModel.state
@@ -82,6 +99,28 @@ fun ProfileScreen(
             onAvatar = profileViewModel::onEditAvatarUrlChange,
             onSave = profileViewModel::saveProfile,
             onDismiss = profileViewModel::hideEditDialog,
+        )
+    }
+
+    if (state.showDeleteDialog && state.skillToDelete != null) {
+        Log.d("Bartery-ProfileScreen", "Showing DeleteSkillDialog for skill: ${state.skillToDelete?.skillName}")
+        DeleteSkillDialog(
+            skillName = state.skillToDelete?.skillName,
+            onConfirm = {
+                val skill = state.skillToDelete!!
+                val skillId = skill.skillId
+                if (skillId != null) {
+                    Log.d("Bartery-ProfileScreen", "Delete confirmation clicked for skillId: $skillId")
+                    profileViewModel.deleteSkill(skillId)
+                } else {
+                    Log.e("Bartery-ProfileScreen", "Cannot delete skill: skillId is null")
+                }
+            },
+            onDismiss = {
+                Log.d("Bartery-ProfileScreen", "Delete dialog dismissed")
+                profileViewModel.hideDeleteDialog()
+            },
+            deleting = state.deletingSkill
         )
     }
 
@@ -123,6 +162,7 @@ fun ProfileScreen(
             ProfileStatsGrid(
                 profile = profile,
                 avgRating = state.averageRating,
+                videoCallsCount = state.videoCalls.size,
             )
 
             ProfileTabs(
@@ -131,18 +171,18 @@ fun ProfileScreen(
             )
 
             when (state.selectedTab) {
-                ProfileViewModel.ProfileTab.Skills -> SkillsTabContent(mySkills(profile))
-                ProfileViewModel.ProfileTab.Exchanges -> ExchangesTabContent(profile)
+                ProfileViewModel.ProfileTab.Skills -> SkillsTabContent(
+                    skills = mySkills(profile),
+                    onAddSkillClick = { navController?.navigate(MainRoute.AddSkill.route) },
+                    onSkillLongClick = profileViewModel::showDeleteDialog,
+                    isDeleting = state.deletingSkill
+                )
+                ProfileViewModel.ProfileTab.Exchanges -> ExchangesTabContent(
+                    videoCalls = state.videoCalls,
+                    onCallStatusUpdate = profileViewModel::updateVideoCallStatus
+                )
                 ProfileViewModel.ProfileTab.Reviews -> ReviewsTabContent(state.reviews)
             }
-
-            OtherProfileControls(
-                input = state.targetProfileInput,
-                isOwn = state.isOwnProfile,
-                onInput = profileViewModel::onTargetProfileInputChanged,
-                onOpen = profileViewModel::openTargetProfile,
-                onOpenMine = profileViewModel::openMyProfile,
-            )
 
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -211,7 +251,7 @@ private fun ProfileHeader(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("★ ${avgRating?.let { String.format("%.1f", it) } ?: "—"}", color = BarteryGreen)
                     Text("${reviewsTotal ?: 0} отзывов", color = BarteryTextMuted, style = MaterialTheme.typography.bodyMedium)
-                    Text("${exchanges ?: 0} обменов", color = BarteryTextMuted, style = MaterialTheme.typography.bodyMedium)
+                    //Text("${exchanges ?: 0} Обменов", color = BarteryTextMuted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -233,7 +273,7 @@ private fun ProfileHeader(
             }
         }
 
-        HorizontalDivider(color = BarteryBorder)
+        HorizontalDivider(color = BarteryBorder.copy(alpha = 0.15f))
 
         Text(
             text = profile.bio ?: "Пользователь пока не заполнил описание.",
@@ -252,12 +292,17 @@ private fun ProfileHeader(
 private fun ProfileStatsGrid(
     profile: UserProfileDto,
     avgRating: Double?,
+    videoCallsCount: Int?,
 ) {
+    val timeOnPlatform = timeOnPlatform(profile.createdAt)
+    val skillsCount = mySkills(profile).size
+    val exchangesCount = videoCallsCount ?: 0
+    
     val cards = listOf(
-        Triple("Обменов", (exchangesCount(profile) ?: 0).toString(), R.drawable.ic_stat_exchanges),
-        Triple("Навыков", mySkills(profile).size.toString(), R.drawable.ic_stat_skills),
+        Triple(pluralizeExchanges(exchangesCount), exchangesCount.toString(), R.drawable.ic_stat_exchanges),
+        Triple(pluralizeSkills(skillsCount), skillsCount.toString(), R.drawable.ic_stat_skills),
         Triple("Рейтинг", avgRating?.let { String.format("%.1f", it) } ?: "—", R.drawable.ic_stat_rating),
-        Triple("На платформе", "—", R.drawable.ic_stat_time),
+        Triple("На платформе", timeOnPlatform ?: "—", R.drawable.ic_stat_time),
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -345,53 +390,155 @@ private fun RowScope.TabChip(
 }
 
 @Composable
-private fun SkillsTabContent(skills: List<UserSkillDto>) {
+private fun SkillsTabContent(
+    skills: List<UserSkillDto>,
+    onAddSkillClick: () -> Unit,
+    onSkillLongClick: (UserSkillDto) -> Unit,
+    isDeleting: Boolean
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(
+            onClick = onAddSkillClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = BarteryChipBg, contentColor = BarteryChipText)
+        ) {
+            Text("Добавить навык")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
         if (skills.isEmpty()) {
             Text("Навыков пока нет.", color = BarteryTextMuted)
         } else {
             skills.forEach { skill ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 2.dp,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                skill.skillName ?: "Без названия",
-                                color = BarteryTextPrimary,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = BarteryChipBg,
-                            ) {
-                                Text(
-                                    text = skill.categoryName ?: "Категория",
-                                    color = BarteryChipText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
+                SkillItem(
+                    skill = skill,
+                    onLongClick = { onSkillLongClick(skill) },
+                    isDeleting = isDeleting
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillItem(
+    skill: UserSkillDto,
+    onLongClick: () -> Unit,
+    isDeleting: Boolean
+) {
+    val canDelete = skill.skillId != null
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (canDelete) Color.White else Color(0xFFF5F5F5),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (canDelete) BarteryBorder else Color(0xFFE0E0E0)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (canDelete) {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(
+                            onLongPress = {
+                                Log.d("Bartery-ProfileScreen", "Long press detected on skill: ${skill.skillName} (id: ${skill.skillId})")
+                                onLongClick()
                             }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            ),
+        shadowElevation = if (canDelete) 2.dp else 0.dp,
+    ) {
+        Box(modifier = Modifier.padding(24.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        skill.skillName ?: "Без названия",
+                        color = BarteryTextPrimary,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = BarteryChipBg,
+                    ) {
+                        Text(
+                            text = skill.categoryName ?: "Категория",
+                            color = BarteryChipText,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = skill.description ?: "Описание не указано.",
+                    color = BarteryTextMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (skill.type.equals("teach", true)) "Обучает" else "Изучает",
+                    color = BarteryTextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            // Stars in bottom-right corner
+            Row(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val proficiency = skill.proficiencyLevel ?: 0
+                repeat(5) { index ->
+                    Text(
+                        text = "★",
+                        color = if (index < proficiency) {
+                            androidx.compose.ui.graphics.Color(0xFFFFC107)
+                        } else {
+                            androidx.compose.ui.graphics.Color(0xFFE0E0E0)
+                        },
+                        fontSize = if (index < proficiency) {
+                            androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
+                        } else {
+                            androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)
                         }
-                        Text(
-                            text = skill.description ?: "Описание не указано.",
-                            color = BarteryTextMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (skill.type.equals("teach", true)) "Учит" else "Изучает",
-                            color = BarteryTextMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExchangesTabContent(
+    videoCalls: List<VideoCallDto>,
+    onCallStatusUpdate: (Long, String) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Видеозвонки", color = BarteryTextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text("Всего: ${videoCalls.size}", color = BarteryTextMuted)
+            
+            if (videoCalls.isEmpty()) {
+                Text(
+                    "Нет видеозвонков",
+                    color = BarteryTextMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(300.dp)
+                ) {
+                    items(videoCalls, key = { it.id }) { call ->
+                        VideoCallItem(call = call, onStatusUpdate = onCallStatusUpdate)
                     }
                 }
             }
@@ -400,22 +547,97 @@ private fun SkillsTabContent(skills: List<UserSkillDto>) {
 }
 
 @Composable
-private fun ExchangesTabContent(profile: UserProfileDto) {
-    val total = exchangesCount(profile)
+private fun VideoCallItem(
+    call: VideoCallDto,
+    onStatusUpdate: (Long, String) -> Unit,
+) {
+    val statusColor = when (call.status) {
+        "pending" -> Color(0xFFFFA726)
+        "active" -> Color(0xFF66BB6A)
+        "completed" -> Color(0xFF42A5F5)
+        "cancelled" -> Color(0xFFEF5350)
+        else -> BarteryTextMuted
+    }
+    
+    val durationText = call.duration?.let {
+        val minutes = it / 60
+        val seconds = it % 60
+        "${minutes} мин ${seconds} сек"
+    } ?: "—"
+    
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
+        shape = RoundedCornerShape(12.dp),
+        color = BarteryBg,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Обмены", color = BarteryTextPrimary, style = MaterialTheme.typography.titleMedium)
-            Text("Всего: ${total ?: "—"}", color = BarteryTextMuted)
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = call.otherName ?: call.otherUsername ?: "Пользователь",
+                    color = BarteryTextPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = statusColor.copy(alpha = 0.1f),
+                ) {
+                    Text(
+                        text = call.status ?: "неизвестно",
+                        color = statusColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Text(
-                "Детальная история обменов в API профиля отсутствует, поэтому пока показываем только агрегированное число.",
+                text = "Начало: ${call.startedAt ?: "—"}",
                 color = BarteryTextMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (call.endedAt != null) {
+                Text(
+                    text = "Длительность: $durationText",
+                    color = BarteryTextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            
+            if (call.status == "pending") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(
+                        onClick = { onStatusUpdate(call.id, "active") },
+                        colors = ButtonDefaults.buttonColors(containerColor = BarteryGreen),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(4.dp)
+                    ) {
+                        Text("Начать", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(
+                        onClick = { onStatusUpdate(call.id, "cancelled") },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(4.dp)
+                    ) {
+                        Text("Отменить", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else if (call.status == "active") {
+                Button(
+                    onClick = { onStatusUpdate(call.id, "completed") },
+                    colors = ButtonDefaults.buttonColors(containerColor = BarteryGreen),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(4.dp)
+                ) {
+                    Text("Завершить", style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }
@@ -484,44 +706,6 @@ private fun SkillsChips(skills: List<String>) {
 }
 
 @Composable
-private fun OtherProfileControls(
-    input: String,
-    isOwn: Boolean,
-    onInput: (String) -> Unit,
-    onOpen: () -> Unit,
-    onOpenMine: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Переход к профилю пользователя", color = BarteryTextPrimary, style = MaterialTheme.typography.titleSmall)
-            OutlinedTextField(
-                value = input,
-                onValueChange = onInput,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("ID пользователя") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpen) { Text("Открыть") }
-                if (!isOwn) {
-                    TextButton(onClick = onOpenMine) { Text("Вернуться в мой профиль") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun EditProfileSheet(
     fullName: String,
     bio: String,
@@ -558,3 +742,94 @@ private fun EditProfileSheet(
     )
 }
 
+@Composable
+private fun DeleteSkillDialog(
+    skillName: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    deleting: Boolean
+) {
+    Log.d("Bartery-ProfileScreen", "DeleteSkillDialog composable called, deleting: $deleting")
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Удаление навыка") },
+        text = { Text("Вы уверены, что хотите удалить навык \"${skillName ?: "Без названия"}\"?") },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !deleting,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+            ) {
+                if (deleting) {
+                    Log.d("Bartery-ProfileScreen", "Delete button showing progress indicator")
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Удалить", color = Color.White)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !deleting) { Text("Отмена") }
+        },
+    )
+}
+
+internal fun timeOnPlatform(createdAt: String?): String? {
+    if (createdAt == null) return null
+    return try {
+        val instant = Instant.parse(createdAt)
+        val now = Instant.now()
+        val duration = Duration.between(instant, now)
+        
+        when {
+            duration.toDays() >= 365 -> {
+                val years = duration.toDays() / 365
+                val months = (duration.toDays() % 365) / 30
+                if (months > 0) "$years лет $months мес" else "$years лет"
+            }
+            duration.toDays() >= 30 -> {
+                val months = duration.toDays() / 30
+                val days = duration.toDays() % 30
+                if (days > 0) "$months мес $days дн" else "$months мес"
+            }
+            duration.toDays() >= 1 -> {
+                val days = duration.toDays()
+                val hours = duration.toHours() % 24
+                if (hours > 0) "$days дн $hours ч" else "$days дн"
+            }
+            duration.toHours() >= 1 -> {
+                val hours = duration.toHours()
+                val minutes = duration.toMinutes() % 60
+                if (minutes > 0) "$hours ч $minutes мин" else "$hours ч"
+            }
+            else -> {
+                val minutes = duration.toMinutes()
+                if (minutes > 0) "$minutes мин" else "Меньше минуты"
+            }
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+internal fun pluralizeSkills(count: Int): String {
+    val lastDigit = count % 10
+    val lastTwoDigits = count % 100
+    
+    return when {
+        lastDigit == 1 && lastTwoDigits != 11 -> "Навык"
+        lastDigit in 2..4 && lastTwoDigits !in 12..14 -> "Навыка"
+        else -> "Навыков"
+    }
+}
+
+internal fun pluralizeExchanges(count: Int): String {
+    val lastDigit = count % 10
+    val lastTwoDigits = count % 100
+    
+    return when {
+        lastDigit == 1 && lastTwoDigits != 11 -> "Обмен"
+        lastDigit in 2..4 && lastTwoDigits !in 12..14 -> "Обмена"
+        else -> "Обменов"
+    }
+}

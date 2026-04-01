@@ -1,11 +1,21 @@
 package com.example.bartery.data.profile
 
+import android.util.Log
 import com.example.bartery.core.network.NetworkResult
 import com.example.bartery.core.network.safeApiCall
 import com.example.bartery.data.profile.api.ProfileApi
+import com.example.bartery.data.profile.model.AddSkillRequest
+import com.example.bartery.data.profile.model.AddSkillResponse
+import com.example.bartery.data.profile.model.CreateCallRequest
+import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.ReviewsResponse
+import com.example.bartery.data.profile.model.SkillDto
+import com.example.bartery.data.profile.model.SkillsResponse
+import com.example.bartery.data.profile.model.UpdateCallRequest
 import com.example.bartery.data.profile.model.UpdateProfileRequest
 import com.example.bartery.data.profile.model.UserProfileResponse
+import com.example.bartery.data.profile.model.VideoCallDto
+import com.example.bartery.data.profile.model.VideoCallResponse
 import com.squareup.moshi.Moshi
 
 class ProfileRepository(
@@ -31,7 +41,48 @@ class ProfileRepository(
         return safeApiCall(moshi) { api.updateMyProfile(body) }
     }
 
+    suspend fun addSkill(skillId: Long, type: String, proficiencyLevel: Int? = null, description: String? = null): NetworkResult<AddSkillResponse> {
+        Log.d("Bartery-ProfileRepository", "addSkill called with skillId: $skillId, type: $type, proficiency: $proficiencyLevel")
+        val body = AddSkillRequest(skillId = skillId, type = type, proficiencyLevel = proficiencyLevel, description = description)
+        Log.d("Bartery-ProfileRepository", "Request body: $body")
+        return safeApiCall(moshi) {
+            Log.d("Bartery-ProfileRepository", "Making API call to add skill $skillId")
+            val response = api.addSkill(body)
+            Log.d("Bartery-ProfileRepository", "API call succeeded for add skill $skillId, response: $response")
+            response
+        }
+    }
+
+    suspend fun deleteSkill(skillId: Long): NetworkResult<DeleteSkillResponse> {
+        Log.d("Bartery-ProfileRepository", "deleteSkill called with skillId: $skillId")
+        return safeApiCall(moshi) {
+            Log.d("Bartery-ProfileRepository", "Making API call to delete skill $skillId")
+            val response = api.deleteSkill(skillId)
+            Log.d("Bartery-ProfileRepository", "API call succeeded for delete skill $skillId, response: $response")
+            response
+        }
+    }
+
+    suspend fun getAllSkills(): NetworkResult<List<SkillDto>> =
+        when (val result = safeApiCall(moshi) { api.getAllSkills() }) {
+            is NetworkResult.Success -> NetworkResult.Success(result.value.skills)
+            is NetworkResult.Error -> result
+        }
+
     suspend fun getReviews(userId: Long): NetworkResult<ReviewsResponse> =
         safeApiCall(moshi) { api.getReviews(userId) }
+
+    suspend fun getVideoCalls(): NetworkResult<VideoCallResponse> =
+        safeApiCall(moshi) { api.getVideoCalls() }
+
+    suspend fun createVideoCall(calleeId: Long): NetworkResult<VideoCallResponse> {
+        val body = CreateCallRequest(calleeId = calleeId)
+        return safeApiCall(moshi) { api.createVideoCall(body) }
+    }
+
+    suspend fun updateVideoCall(id: Long, status: String): NetworkResult<VideoCallResponse> {
+        val body = UpdateCallRequest(status = status)
+        return safeApiCall(moshi) { api.updateVideoCall(id, body) }
+    }
 }
 

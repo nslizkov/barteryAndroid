@@ -5,7 +5,7 @@ import com.squareup.moshi.Moshi
 import retrofit2.HttpException
 import java.io.IOException
 
-private const val TAG = "BarteryNetwork"
+private const val TAG = "Bartery-Network"
 
 suspend fun <T> safeApiCall(
     moshi: Moshi,

@@ -7,8 +7,10 @@ sealed class RootRoute(val route: String) {
 }
 
 sealed class MainRoute(val route: String) {
-    data object Profile : MainRoute("profile")
+    data object Home : MainRoute("home")
     data object SkillsCatalog : MainRoute("skills_catalog")
     data object Chats : MainRoute("chats")
+    data object Profile : MainRoute("profile")
+    data object AddSkill : MainRoute("add_skill")
 }
 
