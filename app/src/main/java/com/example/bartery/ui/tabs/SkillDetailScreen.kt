@@ -479,7 +479,7 @@ private fun OwnerCard(
                 }
             }
 
-            HorizontalDivider(color = BarteryBorder.copy(alpha = 0.15f))
+            HorizontalDivider(color = BarteryBorder.copy(alpha = 0.8f))
 
             // Skills for exchange section
             Column(

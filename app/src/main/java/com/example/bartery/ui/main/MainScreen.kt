@@ -2,7 +2,6 @@ package com.example.bartery.ui.main
 
 import android.util.Log
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,14 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -64,11 +60,13 @@ fun MainScreen(modifier: Modifier = Modifier) {
     // Shared ProfileViewModel for all tabs
     val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository))
 
+    data class TabItem(val route: MainRoute, val label: String, val iconRes: Int)
+    
     val items = listOf(
-        Triple(MainRoute.Home, "Главная", Icons.Default.Home),
-        Triple(MainRoute.SkillsCatalog, "Навыки", Icons.AutoMirrored.Filled.List),
-        Triple(MainRoute.Chats, "Чаты", Icons.AutoMirrored.Filled.Chat),
-        Triple(MainRoute.Profile, "Профиль", Icons.Default.Person),
+        TabItem(MainRoute.Home, "Главная", com.example.bartery.R.drawable.ic_home),
+        TabItem(MainRoute.SkillsCatalog, "Каталог", com.example.bartery.R.drawable.ic_skills),
+        TabItem(MainRoute.Chats, "Чаты", com.example.bartery.R.drawable.ic_chat),
+        TabItem(MainRoute.Profile, "Профиль", com.example.bartery.R.drawable.ic_profile),
     )
 
     Scaffold(
@@ -78,8 +76,8 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(BarteryBg)
-                    .border(1.dp, BarteryTextMuted, androidx.compose.foundation.shape.RoundedCornerShape(0.dp))
-                    .padding(vertical = 16.dp),
+                    .navigationBarsPadding()
+                    .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 // Top divider line
@@ -93,22 +91,21 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items.forEachIndexed { index, (route, label, icon) ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == route.route } == true
+                    items.forEachIndexed { index, item ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == item.route.route } == true
                         
                         if (selected) {
                             Box(
                                 modifier = Modifier
-                                    .width(111.dp)
-                                    .height(36.dp)
+                                    .width(120.dp)
+                                    .height(44.dp)
                                     .background(Color(0x1A009145), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                    .border(1.dp, BarteryGreen, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                     .clickable {
-                                        navController.navigate(route.route) {
+                                        navController.navigate(item.route.route) {
                                             launchSingleTop = true
                                             restoreState = true
                                             popUpTo(MainRoute.Profile.route) { saveState = true }
@@ -122,13 +119,13 @@ fun MainScreen(modifier: Modifier = Modifier) {
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        icon,
+                                        painter = painterResource(id = item.iconRes),
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(20.dp),
                                         tint = BarteryGreen,
                                     )
                                     Text(
-                                        label,
+                                        item.label,
                                         style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                                         color = BarteryGreen,
                                     )
@@ -137,12 +134,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .width(40.dp)
-                                    .height(32.dp)
+                                    .width(56.dp)
+                                    .height(44.dp)
                                     .background(Color(0x0D4C5666), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                    .border(2.dp, BarteryTextMuted, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                     .clickable {
-                                        navController.navigate(route.route) {
+                                        navController.navigate(item.route.route) {
                                             launchSingleTop = true
                                             restoreState = true
                                             popUpTo(MainRoute.Profile.route) { saveState = true }
@@ -151,16 +147,16 @@ fun MainScreen(modifier: Modifier = Modifier) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    icon,
+                                    painter = painterResource(id = item.iconRes),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(20.dp),
                                     tint = BarteryTextMuted,
                                 )
                             }
                         }
                         
                         if (index < items.lastIndex) {
-                            Spacer(Modifier.width(16.dp))
+                            Spacer(Modifier.width(24.dp))
                         }
                     }
                 }

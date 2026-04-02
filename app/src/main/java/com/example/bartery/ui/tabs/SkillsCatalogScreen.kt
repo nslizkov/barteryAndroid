@@ -23,10 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,7 +138,7 @@ fun SkillsCatalogScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(50.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.White)
                 .border(1.dp, BarteryBorder, RoundedCornerShape(10.dp)),
@@ -143,16 +146,16 @@ fun SkillsCatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     tint = BarteryTextMuted,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 androidx.compose.material3.TextField(
                     value = state.searchQuery,
                     onValueChange = { viewModel.onSearchQueryChange(it) },
@@ -161,11 +164,14 @@ fun SkillsCatalogScreen(
                         Text(
                             text = "Поиск навыков...",
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 16.sp,
+                                fontSize = 14.sp,
                                 color = BarteryTextMuted,
                             ),
                         )
                     },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                    ),
                     colors = androidx.compose.material3.TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
@@ -178,35 +184,54 @@ fun SkillsCatalogScreen(
             }
         }
 
-        // Category filters
+        // Category filters with toggle
         if (categories.isNotEmpty()) {
+            var filtersExpanded by remember { mutableStateOf(false) }
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = "Фильтры",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        color = BarteryTextPrimary,
-                    ),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // "All" button
-                    CategoryChip(
-                        label = "Все",
-                        selected = state.selectedCategory == null,
-                        onClick = { viewModel.onCategorySelected(null) },
+                    Text(
+                        text = "Фильтры",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = BarteryTextPrimary,
+                        ),
                     )
-                    categories.forEach { category ->
-                        CategoryChip(
-                            label = category,
-                            selected = state.selectedCategory == category,
-                            onClick = { viewModel.onCategorySelected(category) },
+                    IconButton(
+                        onClick = { filtersExpanded = !filtersExpanded },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (filtersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (filtersExpanded) "Скрыть фильтры" else "Показать фильтры",
+                            tint = BarteryTextMuted,
                         )
+                    }
+                }
+                if (filtersExpanded) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // "All" button
+                        CategoryChip(
+                            label = "Все",
+                            selected = state.selectedCategory == null,
+                            onClick = { viewModel.onCategorySelected(null) },
+                        )
+                        categories.forEach { category ->
+                            CategoryChip(
+                                label = category,
+                                selected = state.selectedCategory == category,
+                                onClick = { viewModel.onCategorySelected(category) },
+                            )
+                        }
                     }
                 }
             }

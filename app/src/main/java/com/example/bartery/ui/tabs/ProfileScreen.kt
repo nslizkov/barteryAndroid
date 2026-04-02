@@ -149,7 +149,7 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProfileHeader(
                 profile = profile,
@@ -207,7 +207,7 @@ private fun ProfileHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -265,7 +265,7 @@ private fun ProfileHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(32.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
@@ -273,7 +273,7 @@ private fun ProfileHeader(
             }
         }
 
-        HorizontalDivider(color = BarteryBorder.copy(alpha = 0.15f))
+        HorizontalDivider(color = BarteryBorder.copy(alpha = 0.08f))
 
         Text(
             text = profile.bio ?: "Пользователь пока не заполнил описание.",
@@ -404,7 +404,7 @@ private fun SkillsTabContent(
         ) {
             Text("Добавить навык")
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         if (skills.isEmpty()) {
             Text("Навыков пока нет.", color = BarteryTextMuted)
         } else {
