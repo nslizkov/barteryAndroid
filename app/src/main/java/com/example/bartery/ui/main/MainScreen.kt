@@ -1,5 +1,6 @@
 package com.example.bartery.ui.main
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,9 +42,14 @@ import com.example.bartery.ui.tabs.ProfileScreen
 import com.example.bartery.ui.tabs.ProfileViewModel
 import com.example.bartery.ui.tabs.ProfileViewModelFactory
 import com.example.bartery.ui.tabs.SkillDetailScreen
+import com.example.bartery.ui.tabs.SkillDetailViewModel
+import com.example.bartery.ui.tabs.SkillDetailViewModelFactory
 import com.example.bartery.ui.tabs.SkillsCatalogScreen
 import com.example.bartery.ui.tabs.SkillsCatalogViewModel
 import com.example.bartery.ui.tabs.SkillsCatalogViewModelFactory
+import com.example.bartery.ui.tabs.UserProfileScreen
+import com.example.bartery.ui.tabs.UserProfileViewModel
+import com.example.bartery.ui.tabs.UserProfileViewModelFactory
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryGreen
 import com.example.bartery.ui.theme.BarteryTextMuted
@@ -187,7 +193,26 @@ fun MainScreen(modifier: Modifier = Modifier) {
             }
             composable("skill_detail/{skillId}") { backStackEntry ->
                 val skillId = backStackEntry.arguments?.getString("skillId")?.toLongOrNull() ?: 0L
-                SkillDetailScreen(skillId = skillId)
+                val currentUserId = profileViewModel.state.profile?.id
+                Log.d("Bartery-MainScreen", "Navigating to skill_detail with skillId=$skillId, currentUserId=$currentUserId, navController=$navController")
+                SkillDetailScreen(
+                    skillId = skillId,
+                    navController = navController,
+                    viewModel = viewModel(
+                        factory = SkillDetailViewModelFactory(AppGraph.profileRepository, skillId, currentUserId)
+                    )
+                )
+            }
+            composable("user_profile/{userId}") { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString("userId")?.toLongOrNull() ?: 0L
+                Log.d("Bartery-MainScreen", "Navigating to user_profile with userId=$userId, navController=$navController")
+                UserProfileScreen(
+                    userId = userId,
+                    navController = navController,
+                    viewModel = viewModel(
+                        factory = UserProfileViewModelFactory(AppGraph.profileRepository, userId)
+                    )
+                )
             }
         }
     }
