@@ -17,6 +17,7 @@ data class UserProfileDto(
     @Json(name = "created_at") val createdAt: String? = null,
     @Json(name = "teach_count") val teachCount: Int? = null,
     @Json(name = "learn_count") val learnCount: Int? = null,
+    @Json(name = "completed_calls_count") val completedCallsCount: Int? = null,
     @Json(name = "skills") val skills: List<UserSkillDto> = emptyList(),
 )
 
@@ -118,5 +119,49 @@ data class UserSkillCatalogDto(
 
 data class UserSkillsCatalogResponse(
     @Json(name = "user_skills") val userSkills: List<UserSkillCatalogDto> = emptyList(),
+)
+
+// Messages DTOs
+data class ConversationsResponse(
+    @Json(name = "conversations") val conversations: List<ConversationDto> = emptyList(),
+    @Json(name = "total") val total: Int? = null,
+    @Json(name = "limit") val limit: Int? = null,
+    @Json(name = "offset") val offset: Int? = null,
+)
+
+data class ConversationDto(
+    @Json(name = "id") val id: Long,
+    @Json(name = "username") val username: String,
+    @Json(name = "full_name") val fullName: String? = null,
+    @Json(name = "avatar_url") val avatarUrl: String? = null,
+    @Json(name = "last_message") val lastMessage: String? = null,
+    @Json(name = "last_at") val lastAt: String? = null,
+    @Json(name = "unread") val unread: String? = null,
+)
+
+data class MessagesResponse(
+    @Json(name = "messages") val messages: List<MessageDto> = emptyList(),
+)
+
+data class MessageDto(
+    @Json(name = "id") val id: Long,
+    @Json(name = "sender_id") val senderId: Long,
+    @Json(name = "receiver_id") val receiverId: Long,
+    @Json(name = "content") val content: String,
+    @Json(name = "is_read") val isRead: Int,
+    @Json(name = "created_at") val createdAt: String,
+)
+
+data class SendMessageRequest(
+    @Json(name = "receiver_id") val receiverId: Long,
+    @Json(name = "content") val content: String,
+)
+
+data class SendMessageResponse(
+    @Json(name = "message") val message: MessageDto,
+)
+
+data class CompletedCallsCountResponse(
+    @Json(name = "completed_calls_count") val completedCallsCount: Int,
 )
 

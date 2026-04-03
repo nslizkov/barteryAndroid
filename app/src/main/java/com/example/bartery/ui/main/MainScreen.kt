@@ -1,6 +1,7 @@
 package com.example.bartery.ui.main
 
 import android.util.Log
+import com.example.bartery.data.auth.AuthRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +33,10 @@ import androidx.navigation.compose.rememberNavController
 import com.example.bartery.AppGraph
 import com.example.bartery.navigation.MainRoute
 import com.example.bartery.ui.tabs.AddSkillScreen
+import com.example.bartery.ui.tabs.ChatScreen
 import com.example.bartery.ui.tabs.ChatsScreen
+import com.example.bartery.ui.tabs.ChatViewModel
+import com.example.bartery.ui.tabs.ChatViewModelFactory
 import com.example.bartery.ui.tabs.HomeScreen
 import com.example.bartery.ui.tabs.ProfileScreen
 import com.example.bartery.ui.tabs.ProfileViewModel
@@ -55,7 +59,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
     val currentDestination = backStackEntry?.destination
     
     // Shared ProfileViewModel for all tabs
-    val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository))
+    val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository, AppGraph.authRepository, null))
 
     data class TabItem(val route: MainRoute, val label: String, val iconRes: Int)
     
@@ -177,7 +181,9 @@ fun MainScreen(modifier: Modifier = Modifier) {
                     viewModel = skillsCatalogViewModel,
                 )
             }
-            composable(MainRoute.Chats.route) { ChatsScreen() }
+            composable(MainRoute.Chats.route) {
+                ChatsScreen(navController = navController)
+            }
             composable(MainRoute.Profile.route) {
                 ProfileScreen(navController = navController, profileViewModel = profileViewModel)
             }
@@ -202,9 +208,22 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 ProfileScreen(
                     navController = navController,
                     profileViewModel = viewModel(
-                        factory = ProfileViewModelFactory(AppGraph.profileRepository, userId)
+                        factory = ProfileViewModelFactory(AppGraph.profileRepository, AppGraph.authRepository, userId)
                     )
                 )
+            }
+            composable(MainRoute.Chat.route) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString("userId")?.toLongOrNull() ?: 0L
+                Log.d("Bartery-MainScreen", "Navigating to chat with userId=$userId, navController=$navController, backStackEntry=$backStackEntry")
+                Log.d("Bartery-MainScreen", "Creating ChatScreen Composable with userId=$userId")
+                ChatScreen(
+                    userId = userId,
+                    navController = navController,
+                    viewModel = viewModel(
+                        factory = ChatViewModelFactory(AppGraph.profileRepository)
+                    )
+                )
+                Log.d("Bartery-MainScreen", "ChatScreen created successfully for userId=$userId")
             }
         }
     }

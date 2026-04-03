@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.bartery.core.network.NetworkResult
+import com.example.bartery.data.auth.AuthRepository
 import com.example.bartery.data.profile.ProfileRepository
 import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.ReviewDto
@@ -22,6 +23,7 @@ private const val TAG = "Bartery-ProfileVM"
 
 class ProfileViewModel(
     private val repository: ProfileRepository,
+    private val authRepository: AuthRepository,
     private val targetUserId: Long? = null,
 ) : ViewModel() {
     enum class ProfileTab { Skills, Exchanges, Reviews }
@@ -199,6 +201,20 @@ class ProfileViewModel(
         }
     }
 
+    fun logout() {
+        Log.d(TAG, "logout() called")
+        viewModelScope.launch {
+            when (val result = authRepository.logout()) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "Logout successful")
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "Logout failed: ${result.message} (code: ${result.httpCode})")
+                }
+            }
+        }
+    }
+
     fun refresh() {
         if (targetUserId != null) {
             loadUserProfile(targetUserId)
@@ -218,9 +234,11 @@ class ProfileViewModel(
                     Log.d(TAG, "Profile loaded successfully")
                     val user = profileResult.value.user
                     val reviewsResult = async { repository.getReviews(user.id) }
+                    val completedCallsCountResult = async { repository.getCompletedCallsCount(user.id) }
                     val videoCallsResult = async { repository.getVideoCalls() }
                     
                     val reviewsData = reviewsResult.await()
+                    val completedCallsCountData = completedCallsCountResult.await()
                     val videoCallsData = videoCallsResult.await()
                     
                     val (reviews, avg, total) = when (reviewsData) {
@@ -238,6 +256,17 @@ class ProfileViewModel(
                         }
                     }
                     
+                    val completedCallsCount = when (completedCallsCountData) {
+                        is NetworkResult.Success -> {
+                            Log.d(TAG, "Completed calls count: ${completedCallsCountData.value}")
+                            completedCallsCountData.value
+                        }
+                        is NetworkResult.Error -> {
+                            Log.e(TAG, "Completed calls count load failed: ${completedCallsCountData.message}")
+                            null
+                        }
+                    }
+                    
                     val videoCalls = when (videoCallsData) {
                         is NetworkResult.Success -> {
                             Log.d(TAG, "Video calls loaded: ${videoCallsData.value.calls.size} items")
@@ -249,12 +278,6 @@ class ProfileViewModel(
                         }
                     }
                     
-                    // Count only completed video calls where user is involved
-                    val exchangeCount = videoCalls.count { call ->
-                        call.status == "completed" && (call.callerId == user.id || call.calleeId == user.id)
-                    }
-                    Log.d(TAG, "Exchange count (completed calls): $exchangeCount, teachCount=${user.teachCount}, learnCount=${user.learnCount}")
-                    
                     Log.d(TAG, "Updating state with profile data")
                     state = state.copy(
                         loading = false,
@@ -262,7 +285,7 @@ class ProfileViewModel(
                         reviews = reviews,
                         averageRating = avg,
                         reviewTotal = total,
-                        exchangeCount = exchangeCount,
+                        exchangeCount = completedCallsCount,
                         videoCalls = videoCalls,
                         error = null,
                     )
@@ -287,9 +310,11 @@ class ProfileViewModel(
                     Log.d(TAG, "User profile loaded: id=${user.id}, username='${user.username}', fullName='${user.fullName}'")
                     
                     val reviewsResult = async { repository.getReviews(userId) }
+                    val completedCallsCountResult = async { repository.getCompletedCallsCount(userId) }
                     val videoCallsResult = async { repository.getVideoCalls() }
                     
                     val reviewsData = reviewsResult.await()
+                    val completedCallsCountData = completedCallsCountResult.await()
                     val videoCallsData = videoCallsResult.await()
                     
                     Log.d(TAG, "Video calls API response type: ${videoCallsData::class.simpleName}")
@@ -307,8 +332,18 @@ class ProfileViewModel(
                         }
                     }
                     
-                    // Count completed video calls where target user is caller or callee
-                    val allCalls = when (videoCallsData) {
+                    val completedCallsCount = when (completedCallsCountData) {
+                        is NetworkResult.Success -> {
+                            Log.d(TAG, "Completed calls count: ${completedCallsCountData.value}")
+                            completedCallsCountData.value
+                        }
+                        is NetworkResult.Error -> {
+                            Log.e(TAG, "Completed calls count load failed: ${completedCallsCountData.message}")
+                            null
+                        }
+                    }
+                    
+                    val videoCalls = when (videoCallsData) {
                         is NetworkResult.Success -> {
                             Log.d(TAG, "Video calls loaded: ${videoCallsData.value.calls.size} total calls")
                             videoCallsData.value.calls
@@ -319,18 +354,14 @@ class ProfileViewModel(
                         }
                     }
                     
-                    val exchangeCount = allCalls.count { call ->
-                        call.status == "completed" && (call.callerId == userId || call.calleeId == userId)
-                    }
-                    Log.d(TAG, "Exchange count calculated: completed calls for userId=$userId is $exchangeCount out of ${allCalls.size} total calls")
-                    
                     state = state.copy(
                         loading = false,
                         profile = user,
                         reviews = reviews,
                         averageRating = avg,
                         reviewTotal = total,
-                        exchangeCount = exchangeCount,
+                        exchangeCount = completedCallsCount,
+                        videoCalls = videoCalls,
                         error = when (reviewsData) {
                             is NetworkResult.Error -> "Ошибка загрузки отзывов: ${reviewsData.message}"
                             else -> null
@@ -351,12 +382,13 @@ class ProfileViewModel(
 
 class ProfileViewModelFactory(
     private val repository: ProfileRepository,
+    private val authRepository: AuthRepository,
     private val targetUserId: Long? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
-            return ProfileViewModel(repository, targetUserId) as T
+            return ProfileViewModel(repository, authRepository, targetUserId) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

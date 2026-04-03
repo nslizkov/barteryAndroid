@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -220,6 +222,20 @@ fun AuthScreen(
                                 textMuted = textMuted,
                             )
 
+                            if (state.mode == AuthViewModel.Mode.Register) {
+                                LabeledField(
+                                    label = "О себе",
+                                    value = state.bio,
+                                    onValueChange = viewModel::onBioChange,
+                                    placeholder = "Расскажите немного о себе...",
+                                    leadingIcon = { Icon(Icons.Default.Info, null, tint = textMuted) },
+                                    border = border,
+                                    textMuted = textMuted,
+                                    singleLine = false,
+                                    minHeight = 80,
+                                )
+                            }
+
                             if (!state.error.isNullOrBlank()) {
                                 Text(
                                     text = state.error ?: "",
@@ -311,6 +327,8 @@ private fun LabeledField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     border: Color,
     textMuted: Color,
+    singleLine: Boolean = true,
+    minHeight: Int = 36,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -328,8 +346,8 @@ private fun LabeledField(
             placeholder = { Text(placeholder, color = textMuted) },
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 36.dp),
-            singleLine = true,
+                .defaultMinSize(minHeight = with(LocalDensity.current) { minHeight.toDp() }),
+            singleLine = singleLine,
             textStyle = TextStyle.Default.copy(color = Color(0xFF020713)),
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,

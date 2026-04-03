@@ -50,6 +50,7 @@ import coil.compose.AsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.model.UserProfileResponse
 import com.example.bartery.data.profile.model.UserSkillCatalogDto
+import com.example.bartery.navigation.MainRoute
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -312,8 +313,8 @@ fun SkillDetailScreen(
                                 navController?.navigate("user_profile/${owner.user.id}")
                             },
                             onMessageClick = {
-                                // TODO: Navigate to chat
-                                Log.d(TAG, "Message clicked for user ${owner.user.id}")
+                                Log.d(TAG, "Message clicked for user ${owner.user.id}, navController=$navController")
+                                navController?.navigate(MainRoute.Chat.createRoute(owner.user.id))
                             },
                             navController = navController,
                         )

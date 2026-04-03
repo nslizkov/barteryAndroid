@@ -12,6 +12,7 @@ data class AuthRegisterRequest(
     @Json(name = "email") val email: String,
     @Json(name = "password") val password: String,
     @Json(name = "full_name") val fullName: String? = null,
+    @Json(name = "bio") val bio: String? = null,
 )
 
 data class AuthResponse(

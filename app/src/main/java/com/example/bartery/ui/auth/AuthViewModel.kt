@@ -23,6 +23,7 @@ class AuthViewModel(
         val fullName: String = "",
         val email: String = "",
         val password: String = "",
+        val bio: String = "",
         val loading: Boolean = false,
         val error: String? = null,
     )
@@ -45,6 +46,7 @@ class AuthViewModel(
     fun onFullNameChange(v: String) { state = state.copy(fullName = v, error = null) }
     fun onEmailChange(v: String) { state = state.copy(email = v, error = null) }
     fun onPasswordChange(v: String) { state = state.copy(password = v, error = null) }
+    fun onBioChange(v: String) { state = state.copy(bio = v, error = null) }
 
     fun submit() {
         if (state.loading) return
@@ -61,7 +63,8 @@ class AuthViewModel(
                     username = state.username.trim(),
                     email = state.email.trim(),
                     password = state.password,
-                    fullName = state.fullName.trim(),
+                    fullName = state.fullName.trim().takeIf { it.isNotBlank() },
+                    bio = state.bio.trim().takeIf { it.isNotBlank() },
                 )
             }
 

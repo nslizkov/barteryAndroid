@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 fun AddSkillScreen(
     onSkillAdded: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository))
+    viewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository, AppGraph.authRepository))
 ) {
     val selectedSkillState = remember { mutableStateOf<SkillDto?>(null) }
     val selectedTypeState = remember { mutableStateOf("teach") }

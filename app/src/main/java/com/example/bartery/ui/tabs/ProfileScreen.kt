@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
@@ -42,6 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -77,7 +79,9 @@ import com.example.bartery.data.profile.model.ReviewDto
 import com.example.bartery.data.profile.model.UserProfileDto
 import com.example.bartery.data.profile.model.UserSkillDto
 import com.example.bartery.data.profile.model.VideoCallDto
+import com.example.bartery.navigation.LocalRootNavController
 import com.example.bartery.navigation.MainRoute
+import com.example.bartery.navigation.RootRoute
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -100,7 +104,7 @@ private const val TAG = "Bartery-ProfileScreen"
 fun ProfileScreen(
     modifier: Modifier = Modifier,
     navController: NavController? = null,
-    profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository)),
+    profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository, AppGraph.authRepository)),
 ) {
     val state = profileViewModel.state
 
@@ -201,6 +205,7 @@ fun ProfileScreen(
                 }
             }
 
+            val rootNavController = LocalRootNavController.current
             ProfileHeader(
                 profile = profile,
                 avgRating = state.averageRating,
@@ -208,8 +213,16 @@ fun ProfileScreen(
                 isOwn = state.isOwnProfile,
                 onEditClick = profileViewModel::showEditDialog,
                 onMessageClick = {
-                    Log.d(TAG, "Message clicked for user ${profile.id}")
-                    // TODO: Navigate to chat
+                    Log.d(TAG, "Message clicked for user ${profile.id}, navController=$navController")
+                    navController?.navigate(MainRoute.Chat.createRoute(profile.id))
+                },
+                onLogoutClick = {
+                    Log.d(TAG, "Logout clicked")
+                    profileViewModel.logout()
+                    // Navigate to auth screen using root controller
+                    rootNavController.navigate(RootRoute.Auth.route) {
+                        popUpTo(RootRoute.Main.route) { inclusive = true }
+                    }
                 },
             )
 
@@ -270,6 +283,7 @@ private fun ProfileHeader(
     isOwn: Boolean,
     onEditClick: () -> Unit,
     onMessageClick: () -> Unit,
+    onLogoutClick: () -> Unit = {},
 ) {
     val fullName = profile.fullName?.takeIf { it.isNotBlank() } ?: profile.username
     val skills = mySkills(profile).mapNotNull { it.skillName }.take(5)
@@ -349,6 +363,24 @@ private fun ProfileHeader(
                     text = "@${profile.username}",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = BarteryTextMuted),
                 )
+            }
+
+            // Logout button for own profile
+            if (isOwn) {
+                IconButton(
+                    onClick = onLogoutClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BarteryBg),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ExitToApp,
+                        contentDescription = "Выйти",
+                        tint = BarteryTextMuted,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
 

@@ -6,9 +6,15 @@ import com.example.bartery.core.network.safeApiCall
 import com.example.bartery.data.profile.api.ProfileApi
 import com.example.bartery.data.profile.model.AddSkillRequest
 import com.example.bartery.data.profile.model.AddSkillResponse
+import com.example.bartery.data.profile.model.CompletedCallsCountResponse
+import com.example.bartery.data.profile.model.ConversationsResponse
 import com.example.bartery.data.profile.model.CreateCallRequest
 import com.example.bartery.data.profile.model.DeleteSkillResponse
+import com.example.bartery.data.profile.model.MessageDto
+import com.example.bartery.data.profile.model.MessagesResponse
 import com.example.bartery.data.profile.model.ReviewsResponse
+import com.example.bartery.data.profile.model.SendMessageRequest
+import com.example.bartery.data.profile.model.SendMessageResponse
 import com.example.bartery.data.profile.model.SkillDto
 import com.example.bartery.data.profile.model.SkillsResponse
 import com.example.bartery.data.profile.model.UpdateCallRequest
@@ -105,6 +111,39 @@ class ProfileRepository(
     suspend fun updateVideoCall(id: Long, status: String): NetworkResult<VideoCallResponse> {
         val body = UpdateCallRequest(status = status)
         return safeApiCall(moshi) { api.updateVideoCall(id, body) }
+    }
+
+    suspend fun getCompletedCallsCount(userId: Long): NetworkResult<Int> {
+        Log.d("Bartery-ProfileRepository", "getCompletedCallsCount called for userId: $userId")
+        val result = safeApiCall<CompletedCallsCountResponse>(moshi) { api.getCompletedCallsCount(userId) }
+        return when (result) {
+            is NetworkResult.Success -> {
+                Log.d("Bartery-ProfileRepository", "Completed calls count: ${result.value.completedCallsCount}")
+                NetworkResult.Success(result.value.completedCallsCount)
+            }
+            is NetworkResult.Error -> {
+                Log.e("Bartery-ProfileRepository", "getCompletedCallsCount error: ${result.message}")
+                result
+            }
+        }
+    }
+
+    // Messages operations
+    suspend fun getConversations(): NetworkResult<ConversationsResponse> {
+        Log.d("Bartery-ProfileRepository", "Fetching conversations")
+        return safeApiCall(moshi) {
+            val response = api.getConversations()
+            Log.d("Bartery-ProfileRepository", "Conversations response: $response")
+            response
+        }
+    }
+
+    suspend fun getMessages(userId: Long): NetworkResult<MessagesResponse> =
+        safeApiCall(moshi) { api.getMessages(userId) }
+
+    suspend fun sendMessage(receiverId: Long, content: String): NetworkResult<SendMessageResponse> {
+        val body = SendMessageRequest(receiverId = receiverId, content = content.trim())
+        return safeApiCall(moshi) { api.sendMessage(body) }
     }
 }
 

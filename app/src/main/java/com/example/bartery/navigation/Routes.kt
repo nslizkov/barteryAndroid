@@ -12,5 +12,8 @@ sealed class MainRoute(val route: String) {
     data object Chats : MainRoute("chats")
     data object Profile : MainRoute("profile")
     data object AddSkill : MainRoute("add_skill")
+    data object Chat : MainRoute("chat/{userId}") {
+        fun createRoute(userId: Long) = "chat/$userId"
+    }
 }
 

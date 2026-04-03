@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -33,49 +34,53 @@ fun BarteryApp(modifier: Modifier = Modifier) {
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = RootRoute.Splash.route,
-        modifier = modifier,
+    // Provide the root NavController to the entire composition
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalRootNavController provides navController
     ) {
-        composable(RootRoute.Splash.route) {
-            SplashScreen(
-                onGoAuth = {
-                    navController.navigate(RootRoute.Auth.route) {
-                        popUpTo(RootRoute.Splash.route) { inclusive = true }
-                    }
-                },
-                onGoMain = {
-                    isAuthorized = true
-                    navController.navigate(RootRoute.Main.route) {
-                        popUpTo(RootRoute.Splash.route) { inclusive = true }
-                    }
-                },
-            )
-        }
+        NavHost(
+            navController = navController,
+            startDestination = RootRoute.Splash.route,
+            modifier = modifier,
+        ) {
+            composable(RootRoute.Splash.route) {
+                SplashScreen(
+                    onGoAuth = {
+                        navController.navigate(RootRoute.Auth.route) {
+                            popUpTo(RootRoute.Splash.route) { inclusive = true }
+                        }
+                    },
+                    onGoMain = {
+                        isAuthorized = true
+                        navController.navigate(RootRoute.Main.route) {
+                            popUpTo(RootRoute.Splash.route) { inclusive = true }
+                        }
+                    },
+                )
+            }
 
-        composable(RootRoute.Auth.route) {
-            val vm: AuthViewModel = viewModel(factory = AuthViewModelFactory(AppGraph.authRepository))
-            LaunchedEffect(Unit) {
-                vm.events.collect { event ->
-                    when (event) {
-                        AuthViewModel.Event.Authed -> {
-                            isAuthorized = true
-                            navController.navigate(RootRoute.Main.route) {
-                                popUpTo(RootRoute.Auth.route) { inclusive = true }
+            composable(RootRoute.Auth.route) {
+                val vm: AuthViewModel = viewModel(factory = AuthViewModelFactory(AppGraph.authRepository))
+                LaunchedEffect(Unit) {
+                    vm.events.collect { event ->
+                        when (event) {
+                            AuthViewModel.Event.Authed -> {
+                                isAuthorized = true
+                                navController.navigate(RootRoute.Main.route) {
+                                    popUpTo(RootRoute.Auth.route) { inclusive = true }
+                                }
                             }
                         }
                     }
                 }
+                AuthScreen(viewModel = vm)
             }
-            AuthScreen(viewModel = vm)
-        }
 
-        composable(RootRoute.Main.route) {
-            if (isAuthorized) {
-                MainScreen()
+            composable(RootRoute.Main.route) {
+                if (isAuthorized) {
+                    MainScreen()
+                }
             }
         }
     }
 }
-

@@ -29,6 +29,7 @@ class AuthRepository(
         email: String,
         password: String,
         fullName: String?,
+        bio: String?,
     ): NetworkResult<AuthResponse> {
         val result = safeApiCall(moshi) {
             api.register(
@@ -37,6 +38,7 @@ class AuthRepository(
                     email = email,
                     password = password,
                     fullName = fullName?.takeIf { it.isNotBlank() },
+                    bio = bio?.takeIf { it.isNotBlank() },
                 )
             )
         }
