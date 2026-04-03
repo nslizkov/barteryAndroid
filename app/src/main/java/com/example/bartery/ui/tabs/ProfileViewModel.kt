@@ -12,13 +12,17 @@ import com.example.bartery.data.profile.ProfileRepository
 import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.ReviewDto
 import com.example.bartery.data.profile.model.UserProfileDto
+import com.example.bartery.data.profile.model.UserProfileResponse
 import com.example.bartery.data.profile.model.UserSkillDto
 import com.example.bartery.data.profile.model.VideoCallDto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
+private const val TAG = "Bartery-ProfileVM"
+
 class ProfileViewModel(
     private val repository: ProfileRepository,
+    private val targetUserId: Long? = null,
 ) : ViewModel() {
     enum class ProfileTab { Skills, Exchanges, Reviews }
 
@@ -32,6 +36,7 @@ class ProfileViewModel(
         val reviews: List<ReviewDto> = emptyList(),
         val averageRating: Double? = null,
         val reviewTotal: Int? = null,
+        val exchangeCount: Int? = null,
         val videoCalls: List<VideoCallDto> = emptyList(),
         val selectedTab: ProfileTab = ProfileTab.Skills,
         val showEditDialog: Boolean = false,
@@ -49,7 +54,11 @@ class ProfileViewModel(
         private set
 
     init {
-        loadMyProfile()
+        if (targetUserId != null) {
+            loadUserProfile(targetUserId)
+        } else {
+            loadMyProfile()
+        }
     }
 
     fun onTabSelected(tab: ProfileTab) {
@@ -83,12 +92,12 @@ class ProfileViewModel(
     }
 
     fun showDeleteDialog(skill: UserSkillDto) {
-        Log.d("Bartery-ProfileViewModel", "showDeleteDialog called for skill: ${skill.skillName} (id: ${skill.skillId})")
+        Log.d(TAG, "showDeleteDialog called for skill: ${skill.skillName} (id: ${skill.skillId})")
         state = state.copy(showDeleteDialog = true, skillToDelete = skill)
     }
 
     fun hideDeleteDialog() {
-        Log.d("Bartery-ProfileViewModel", "hideDeleteDialog called")
+        Log.d(TAG, "hideDeleteDialog called")
         state = state.copy(showDeleteDialog = false, skillToDelete = null)
     }
 
@@ -99,25 +108,25 @@ class ProfileViewModel(
         description: String? = null,
         onSuccess: () -> Unit = {}
     ) {
-        Log.d("Bartery-ProfileViewModel", "addSkill called: skillId=$skillId, type=$type, proficiency=$proficiencyLevel")
+        Log.d(TAG, "addSkill called: skillId=$skillId, type=$type, proficiency=$proficiencyLevel")
         if (state.addingSkill) {
-            Log.d("Bartery-ProfileViewModel", "Already adding skill, returning early")
+            Log.d(TAG, "Already adding skill, returning early")
             return
         }
         viewModelScope.launch {
-            Log.d("Bartery-ProfileViewModel", "Starting addSkill coroutine")
+            Log.d(TAG, "Starting addSkill coroutine")
             state = state.copy(addingSkill = true, skillError = null)
-            Log.d("Bartery-ProfileViewModel", "State updated: addingSkill=true")
+            Log.d(TAG, "State updated: addingSkill=true")
             when (val result = repository.addSkill(skillId, type, proficiencyLevel, description)) {
                 is NetworkResult.Success -> {
-                    Log.d("Bartery-ProfileViewModel", "addSkill API succeeded: ${result.value}")
+                    Log.d(TAG, "addSkill API succeeded: ${result.value}")
                     loadMyProfile()
                     onSuccess()
                     state = state.copy(addingSkill = false)
-                    Log.d("Bartery-ProfileViewModel", "Profile reloaded and success callback invoked")
+                    Log.d(TAG, "Profile reloaded and success callback invoked")
                 }
                 is NetworkResult.Error -> {
-                    Log.e("Bartery-ProfileViewModel", "addSkill API failed: ${result.message} (code: ${result.httpCode})")
+                    Log.e(TAG, "addSkill API failed: ${result.message} (code: ${result.httpCode})")
                     state = state.copy(addingSkill = false, skillError = result.message)
                 }
             }
@@ -125,24 +134,24 @@ class ProfileViewModel(
     }
 
     fun deleteSkill(skillId: Long) {
-        Log.d("Bartery-ProfileViewModel", "deleteSkill called for skillId: $skillId, deletingSkill: ${state.deletingSkill}")
+        Log.d(TAG, "deleteSkill called for skillId: $skillId, deletingSkill: ${state.deletingSkill}")
         if (state.deletingSkill) {
-            Log.d("Bartery-ProfileViewModel", "Already deleting, returning early")
+            Log.d(TAG, "Already deleting, returning early")
             return
         }
         viewModelScope.launch {
-            Log.d("Bartery-ProfileViewModel", "Starting deleteSkill coroutine for skillId: $skillId")
+            Log.d(TAG, "Starting deleteSkill coroutine for skillId: $skillId")
             state = state.copy(deletingSkill = true, skillError = null)
-            Log.d("Bartery-ProfileViewModel", "State updated: deletingSkill=true")
+            Log.d(TAG, "State updated: deletingSkill=true")
             when (val result = repository.deleteSkill(skillId)) {
                 is NetworkResult.Success -> {
-                    Log.d("Bartery-ProfileViewModel", "deleteSkill API succeeded: ${result.value.message}")
+                    Log.d(TAG, "deleteSkill API succeeded: ${result.value.message}")
                     loadMyProfile()
                     hideDeleteDialog()
-                    Log.d("Bartery-ProfileViewModel", "Profile reloaded and dialog hidden")
+                    Log.d(TAG, "Profile reloaded and dialog hidden")
                 }
                 is NetworkResult.Error -> {
-                    Log.e("Bartery-ProfileViewModel", "deleteSkill API failed: ${result.message} (code: ${result.httpCode})")
+                    Log.e(TAG, "deleteSkill API failed: ${result.message} (code: ${result.httpCode})")
                     state = state.copy(deletingSkill = false, skillError = result.message)
                 }
             }
@@ -153,7 +162,6 @@ class ProfileViewModel(
         viewModelScope.launch {
             when (val result = repository.updateVideoCall(callId, status)) {
                 is NetworkResult.Success -> {
-                    // Reload video calls to reflect changes
                     val videoCallsResult = repository.getVideoCalls()
                     val updatedCalls = when (videoCallsResult) {
                         is NetworkResult.Success -> videoCallsResult.value.calls
@@ -161,9 +169,7 @@ class ProfileViewModel(
                     }
                     state = state.copy(videoCalls = updatedCalls)
                 }
-                is NetworkResult.Error -> {
-                    // Handle error (could add error state for video calls)
-                }
+                is NetworkResult.Error -> {}
             }
         }
     }
@@ -193,15 +199,23 @@ class ProfileViewModel(
         }
     }
 
+    fun refresh() {
+        if (targetUserId != null) {
+            loadUserProfile(targetUserId)
+        } else {
+            loadMyProfile()
+        }
+    }
+
     private fun loadMyProfile() {
-        Log.d("Bartery-ProfileViewModel", "loadMyProfile() called")
+        Log.d(TAG, "loadMyProfile() called")
         viewModelScope.launch {
-            Log.d("Bartery-ProfileViewModel", "Setting state: loading=true")
+            Log.d(TAG, "Setting state: loading=true")
             state = state.copy(loading = true, error = null, isOwnProfile = true)
             val profileDeferred = async { repository.getMyProfile() }
             when (val profileResult = profileDeferred.await()) {
                 is NetworkResult.Success -> {
-                    Log.d("Bartery-ProfileViewModel", "Profile loaded successfully")
+                    Log.d(TAG, "Profile loaded successfully")
                     val user = profileResult.value.user
                     val reviewsResult = async { repository.getReviews(user.id) }
                     val videoCallsResult = async { repository.getVideoCalls() }
@@ -211,7 +225,7 @@ class ProfileViewModel(
                     
                     val (reviews, avg, total) = when (reviewsData) {
                         is NetworkResult.Success -> {
-                            Log.d("Bartery-ProfileViewModel", "Reviews loaded: ${reviewsData.value.reviews.size} items")
+                            Log.d(TAG, "Reviews loaded: ${reviewsData.value.reviews.size} items")
                             Triple(
                                 reviewsData.value.reviews,
                                 reviewsData.value.averageRating,
@@ -219,49 +233,130 @@ class ProfileViewModel(
                             )
                         }
                         is NetworkResult.Error -> {
-                            Log.e("Bartery-ProfileViewModel", "Reviews load failed: ${reviewsData.message}")
+                            Log.e(TAG, "Reviews load failed: ${reviewsData.message}")
                             Triple(emptyList(), null, null)
                         }
                     }
                     
                     val videoCalls = when (videoCallsData) {
                         is NetworkResult.Success -> {
-                            Log.d("Bartery-ProfileViewModel", "Video calls loaded: ${videoCallsData.value.calls.size} items")
+                            Log.d(TAG, "Video calls loaded: ${videoCallsData.value.calls.size} items")
                             videoCallsData.value.calls
                         }
                         is NetworkResult.Error -> {
-                            Log.e("Bartery-ProfileViewModel", "Video calls load failed: ${videoCallsData.message}")
+                            Log.e(TAG, "Video calls load failed: ${videoCallsData.message}")
                             emptyList()
                         }
                     }
                     
-                    Log.d("Bartery-ProfileViewModel", "Updating state with profile data")
+                    // Count only completed video calls where user is involved
+                    val exchangeCount = videoCalls.count { call ->
+                        call.status == "completed" && (call.callerId == user.id || call.calleeId == user.id)
+                    }
+                    Log.d(TAG, "Exchange count (completed calls): $exchangeCount, teachCount=${user.teachCount}, learnCount=${user.learnCount}")
+                    
+                    Log.d(TAG, "Updating state with profile data")
                     state = state.copy(
                         loading = false,
                         profile = user,
                         reviews = reviews,
                         averageRating = avg,
                         reviewTotal = total,
+                        exchangeCount = exchangeCount,
                         videoCalls = videoCalls,
                         error = null,
                     )
                 }
                 is NetworkResult.Error -> {
-                    Log.e("Bartery-ProfileViewModel", "Profile load failed: ${profileResult.message}")
+                    Log.e(TAG, "Profile load failed: ${profileResult.message}")
                     state = state.copy(loading = false, error = profileResult.message)
                 }
             }
         }
     }
+
+    private fun loadUserProfile(userId: Long) {
+        Log.d(TAG, "loadUserProfile() called for userId: $userId")
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null, isOwnProfile = false)
+            
+            when (val result = repository.getUserProfile(userId)) {
+                is NetworkResult.Success -> {
+                    val profileResponse = result.value
+                    val user = profileResponse.user
+                    Log.d(TAG, "User profile loaded: id=${user.id}, username='${user.username}', fullName='${user.fullName}'")
+                    
+                    val reviewsResult = async { repository.getReviews(userId) }
+                    val videoCallsResult = async { repository.getVideoCalls() }
+                    
+                    val reviewsData = reviewsResult.await()
+                    val videoCallsData = videoCallsResult.await()
+                    
+                    Log.d(TAG, "Video calls API response type: ${videoCallsData::class.simpleName}")
+                    when (videoCallsData) {
+                        is NetworkResult.Success -> Log.d(TAG, "Video calls success: ${videoCallsData.value.calls.size} calls")
+                        is NetworkResult.Error -> Log.e(TAG, "Video calls error: ${videoCallsData.message}, httpCode=${videoCallsData.httpCode}")
+                    }
+                    
+                    val (reviews, avg, total) = when (reviewsData) {
+                        is NetworkResult.Success -> {
+                            Triple(reviewsData.value.reviews, reviewsData.value.averageRating, reviewsData.value.total)
+                        }
+                        is NetworkResult.Error -> {
+                            Triple(emptyList(), null, null)
+                        }
+                    }
+                    
+                    // Count completed video calls where target user is caller or callee
+                    val allCalls = when (videoCallsData) {
+                        is NetworkResult.Success -> {
+                            Log.d(TAG, "Video calls loaded: ${videoCallsData.value.calls.size} total calls")
+                            videoCallsData.value.calls
+                        }
+                        is NetworkResult.Error -> {
+                            Log.e(TAG, "Video calls load failed: ${videoCallsData.message}")
+                            emptyList()
+                        }
+                    }
+                    
+                    val exchangeCount = allCalls.count { call ->
+                        call.status == "completed" && (call.callerId == userId || call.calleeId == userId)
+                    }
+                    Log.d(TAG, "Exchange count calculated: completed calls for userId=$userId is $exchangeCount out of ${allCalls.size} total calls")
+                    
+                    state = state.copy(
+                        loading = false,
+                        profile = user,
+                        reviews = reviews,
+                        averageRating = avg,
+                        reviewTotal = total,
+                        exchangeCount = exchangeCount,
+                        error = when (reviewsData) {
+                            is NetworkResult.Error -> "Ошибка загрузки отзывов: ${reviewsData.message}"
+                            else -> null
+                        },
+                    )
+                }
+                is NetworkResult.Error -> {
+                    state = state.copy(
+                        loading = false,
+                        error = "Ошибка загрузки профиля: ${result.message}",
+                    )
+                }
+            }
+        }
+    }
+
 }
 
 class ProfileViewModelFactory(
     private val repository: ProfileRepository,
+    private val targetUserId: Long? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
-            return ProfileViewModel(repository) as T
+            return ProfileViewModel(repository, targetUserId) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarRate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +48,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -80,6 +94,8 @@ import java.time.Duration
 import java.time.ZoneId
 import androidx.compose.ui.input.pointer.pointerInput
 
+private const val TAG = "Bartery-ProfileScreen"
+
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
@@ -87,6 +103,10 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository)),
 ) {
     val state = profileViewModel.state
+
+    LaunchedEffect(Unit) {
+        profileViewModel.refresh()
+    }
 
     if (state.showEditDialog) {
         EditProfileSheet(
@@ -103,21 +123,21 @@ fun ProfileScreen(
     }
 
     if (state.showDeleteDialog && state.skillToDelete != null) {
-        Log.d("Bartery-ProfileScreen", "Showing DeleteSkillDialog for skill: ${state.skillToDelete?.skillName}")
+        Log.d(TAG, "Showing DeleteSkillDialog for skill: ${state.skillToDelete?.skillName}")
         DeleteSkillDialog(
             skillName = state.skillToDelete?.skillName,
             onConfirm = {
                 val skill = state.skillToDelete!!
                 val skillId = skill.skillId
                 if (skillId != null) {
-                    Log.d("Bartery-ProfileScreen", "Delete confirmation clicked for skillId: $skillId")
+                    Log.d(TAG, "Delete confirmation clicked for skillId: $skillId")
                     profileViewModel.deleteSkill(skillId)
                 } else {
-                    Log.e("Bartery-ProfileScreen", "Cannot delete skill: skillId is null")
+                    Log.e(TAG, "Cannot delete skill: skillId is null")
                 }
             },
             onDismiss = {
-                Log.d("Bartery-ProfileScreen", "Delete dialog dismissed")
+                Log.d(TAG, "Delete dialog dismissed")
                 profileViewModel.hideDeleteDialog()
             },
             deleting = state.deletingSkill
@@ -148,40 +168,91 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp)
+                .padding(top = if (state.isOwnProfile) 20.dp else 32.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            // Back button for other users' profiles
+            if (!state.isOwnProfile) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            Log.d(TAG, "Back button clicked, navController=$navController")
+                            navController?.popBackStack()
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
+                        modifier = Modifier.size(16.dp),
+                        tint = BarteryTextMuted,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Назад",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = BarteryTextMuted,
+                        ),
+                    )
+                }
+            }
+
             ProfileHeader(
                 profile = profile,
                 avgRating = state.averageRating,
                 reviewsTotal = state.reviewTotal,
                 isOwn = state.isOwnProfile,
                 onEditClick = profileViewModel::showEditDialog,
+                onMessageClick = {
+                    Log.d(TAG, "Message clicked for user ${profile.id}")
+                    // TODO: Navigate to chat
+                },
             )
 
             ProfileStatsGrid(
                 profile = profile,
                 avgRating = state.averageRating,
-                videoCallsCount = state.videoCalls.size,
+                exchangeCount = state.exchangeCount,
+                isOwnProfile = state.isOwnProfile,
             )
 
-            ProfileTabs(
-                selected = state.selectedTab,
-                onSelect = profileViewModel::onTabSelected,
-            )
+            if (state.isOwnProfile) {
+                ProfileTabs(
+                    selected = state.selectedTab,
+                    onSelect = profileViewModel::onTabSelected,
+                )
 
-            when (state.selectedTab) {
-                ProfileViewModel.ProfileTab.Skills -> SkillsTabContent(
-                    skills = mySkills(profile),
-                    onAddSkillClick = { navController?.navigate(MainRoute.AddSkill.route) },
-                    onSkillLongClick = profileViewModel::showDeleteDialog,
-                    isDeleting = state.deletingSkill
+                when (state.selectedTab) {
+                    ProfileViewModel.ProfileTab.Skills -> SkillsTabContent(
+                        skills = mySkills(profile),
+                        onAddSkillClick = { navController?.navigate(MainRoute.AddSkill.route) },
+                        onSkillLongClick = profileViewModel::showDeleteDialog,
+                        isDeleting = state.deletingSkill
+                    )
+                    ProfileViewModel.ProfileTab.Exchanges -> ExchangesTabContent(
+                        videoCalls = state.videoCalls,
+                        onCallStatusUpdate = profileViewModel::updateVideoCallStatus
+                    )
+                    ProfileViewModel.ProfileTab.Reviews -> ReviewsTabContent(state.reviews)
+                }
+            } else {
+                // For other users, show only Skills and Reviews tabs
+                var selectedTab by rememberSaveable { mutableStateOf(0) }
+                OtherUserProfileTabs(
+                    selectedTab = selectedTab,
+                    onSelectTab = { selectedTab = it },
                 )
-                ProfileViewModel.ProfileTab.Exchanges -> ExchangesTabContent(
-                    videoCalls = state.videoCalls,
-                    onCallStatusUpdate = profileViewModel::updateVideoCallStatus
-                )
-                ProfileViewModel.ProfileTab.Reviews -> ReviewsTabContent(state.reviews)
+                when (selectedTab) {
+                    0 -> OtherUserSkillsTabContent(
+                        skills = mySkills(profile),
+                        navController = navController,
+                    )
+                    1 -> ReviewsTabContent(state.reviews)
+                }
             }
 
             state.error?.let {
@@ -198,16 +269,16 @@ private fun ProfileHeader(
     reviewsTotal: Int?,
     isOwn: Boolean,
     onEditClick: () -> Unit,
+    onMessageClick: () -> Unit,
 ) {
-    val fullName = profile.fullName ?: profile.username
+    val fullName = profile.fullName?.takeIf { it.isNotBlank() } ?: profile.username
     val skills = mySkills(profile).mapNotNull { it.skillName }.take(5)
-    val exchanges = exchangesCount(profile)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -228,14 +299,20 @@ private fun ProfileHeader(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_avatar_placeholder),
-                            contentDescription = null,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    val initials = fullName.split(" ").let { parts ->
+                        when {
+                            parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                            fullName.isNotEmpty() -> fullName.take(2).uppercase()
+                            else -> profile.username.take(2).uppercase()
+                        }
                     }
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = BarteryGreen,
+                        ),
+                    )
                 }
             }
 
@@ -249,10 +326,29 @@ private fun ProfileHeader(
                     color = BarteryTextPrimary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("★ ${avgRating?.let { String.format("%.1f", it) } ?: "—"}", color = BarteryGreen)
-                    Text("${reviewsTotal ?: 0} отзывов", color = BarteryTextMuted, style = MaterialTheme.typography.bodyMedium)
-                    //Text("${exchanges ?: 0} Обменов", color = BarteryTextMuted, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = BarteryGreen,
+                        )
+                        Text(
+                            text = avgRating?.let { String.format("%.1f", it) } ?: "—",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            color = BarteryTextPrimary,
+                        )
+                    }
+                    Text(
+                        text = "(${reviewsTotal ?: 0} отзывов)",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        color = BarteryTextMuted,
+                    )
                 }
+                Text(
+                    text = "@${profile.username}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = BarteryTextMuted),
+                )
             }
         }
 
@@ -270,6 +366,37 @@ private fun ProfileHeader(
                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Редактировать")
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(BarteryGreen)
+                    .clickable(onClick = onMessageClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Message,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = Color.White,
+                    )
+                    Text(
+                        text = "Написать сообщение",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                        ),
+                    )
+                }
             }
         }
 
@@ -292,14 +419,18 @@ private fun ProfileHeader(
 private fun ProfileStatsGrid(
     profile: UserProfileDto,
     avgRating: Double?,
-    videoCallsCount: Int?,
+    exchangeCount: Int?,
+    isOwnProfile: Boolean,
 ) {
     val timeOnPlatform = timeOnPlatform(profile.createdAt)
     val skillsCount = mySkills(profile).size
-    val exchangesCount = videoCallsCount ?: 0
+    val exchanges = exchangeCount ?: 0
+    
+    Log.d("Bartery-ProfileScreen", "ProfileStatsGrid: exchangeCount=$exchangeCount, exchanges=$exchanges, isOwnProfile=$isOwnProfile")
+    Log.d("Bartery-ProfileScreen", "ProfileStatsGrid: teachCount=${profile.teachCount}, learnCount=${profile.learnCount}")
     
     val cards = listOf(
-        Triple(pluralizeExchanges(exchangesCount), exchangesCount.toString(), R.drawable.ic_stat_exchanges),
+        Triple(pluralizeExchanges(exchanges), exchanges.toString(), R.drawable.ic_stat_exchanges),
         Triple(pluralizeSkills(skillsCount), skillsCount.toString(), R.drawable.ic_stat_skills),
         Triple("Рейтинг", avgRating?.let { String.format("%.1f", it) } ?: "—", R.drawable.ic_stat_rating),
         Triple("На платформе", timeOnPlatform ?: "—", R.drawable.ic_stat_time),
@@ -386,6 +517,163 @@ private fun RowScope.TabChip(
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = BarteryTextPrimary, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun OtherUserProfileTabs(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BarteryTabBg, RoundedCornerShape(12.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        OtherUserTabChip("Навыки", selectedTab == 0) { onSelectTab(0) }
+        OtherUserTabChip("Отзывы", selectedTab == 1) { onSelectTab(1) }
+    }
+}
+
+@Composable
+private fun RowScope.OtherUserTabChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .height(29.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) BarteryBg else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = BarteryTextPrimary,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
+private fun OtherUserSkillsTabContent(
+    skills: List<UserSkillDto>,
+    navController: NavController?,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (skills.isEmpty()) {
+            Text(
+                text = "Пользователь пока не добавил навыки",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    color = BarteryTextMuted,
+                ),
+            )
+        } else {
+            skills.forEach { skill ->
+                SkillItemCard(
+                    skill = skill,
+                    onClick = {
+                        skill.skillId?.let { id ->
+                            Log.d(TAG, "Skill clicked: skillId=$id")
+                            navController?.navigate("skill_detail/$id")
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillItemCard(
+    skill: UserSkillDto,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shadowElevation = 2.dp,
+    ) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        skill.skillName ?: "Без названия",
+                        color = BarteryTextPrimary,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                        ),
+                    )
+                    skill.categoryName?.let { categoryName ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = BarteryChipBg,
+                        ) {
+                            Text(
+                                text = categoryName,
+                                color = BarteryChipText,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+                skill.description?.let { desc ->
+                    if (desc.isNotBlank()) {
+                        Text(
+                            text = desc,
+                            color = BarteryTextMuted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Text(
+                    text = if (skill.type.equals("teach", true)) "Обучает" else "Изучает",
+                    color = BarteryTextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Row(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val proficiency = skill.proficiencyLevel ?: 0
+                repeat(5) { index ->
+                    Text(
+                        text = "★",
+                        color = if (index < proficiency) {
+                            Color(0xFFFFC107)
+                        } else {
+                            Color(0xFFE0E0E0)
+                        },
+                        fontSize = 16.sp,
+                    )
+                }
+            }
+        }
     }
 }
 

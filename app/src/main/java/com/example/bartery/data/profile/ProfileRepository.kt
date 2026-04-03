@@ -87,8 +87,15 @@ class ProfileRepository(
     suspend fun getReviews(userId: Long): NetworkResult<ReviewsResponse> =
         safeApiCall(moshi) { api.getReviews(userId) }
 
-    suspend fun getVideoCalls(): NetworkResult<VideoCallResponse> =
-        safeApiCall(moshi) { api.getVideoCalls() }
+    suspend fun getVideoCalls(): NetworkResult<VideoCallResponse> {
+        Log.d("Bartery-ProfileRepository", "getVideoCalls called")
+        return safeApiCall(moshi) {
+            Log.d("Bartery-ProfileRepository", "Making API call to /api/video-calls")
+            val response = api.getVideoCalls()
+            Log.d("Bartery-ProfileRepository", "getVideoCalls response: ${response.calls.size} calls")
+            response
+        }
+    }
 
     suspend fun createVideoCall(calleeId: Long): NetworkResult<VideoCallResponse> {
         val body = CreateCallRequest(calleeId = calleeId)

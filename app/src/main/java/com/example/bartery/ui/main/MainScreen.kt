@@ -43,9 +43,6 @@ import com.example.bartery.ui.tabs.SkillDetailViewModelFactory
 import com.example.bartery.ui.tabs.SkillsCatalogScreen
 import com.example.bartery.ui.tabs.SkillsCatalogViewModel
 import com.example.bartery.ui.tabs.SkillsCatalogViewModelFactory
-import com.example.bartery.ui.tabs.UserProfileScreen
-import com.example.bartery.ui.tabs.UserProfileViewModel
-import com.example.bartery.ui.tabs.UserProfileViewModelFactory
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryGreen
 import com.example.bartery.ui.theme.BarteryTextMuted
@@ -202,11 +199,10 @@ fun MainScreen(modifier: Modifier = Modifier) {
             composable("user_profile/{userId}") { backStackEntry ->
                 val userId = backStackEntry.arguments?.getString("userId")?.toLongOrNull() ?: 0L
                 Log.d("Bartery-MainScreen", "Navigating to user_profile with userId=$userId, navController=$navController")
-                UserProfileScreen(
-                    userId = userId,
+                ProfileScreen(
                     navController = navController,
-                    viewModel = viewModel(
-                        factory = UserProfileViewModelFactory(AppGraph.profileRepository, userId)
+                    profileViewModel = viewModel(
+                        factory = ProfileViewModelFactory(AppGraph.profileRepository, userId)
                     )
                 )
             }
