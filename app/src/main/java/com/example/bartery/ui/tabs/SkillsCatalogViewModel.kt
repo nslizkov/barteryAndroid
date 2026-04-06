@@ -25,6 +25,7 @@ class SkillsCatalogViewModel(
         val error: String? = null,
         val searchQuery: String = "",
         val selectedCategory: String? = null,
+        val userRatings: Map<Long, Double> = emptyMap(),
     )
 
     var state by mutableStateOf(UiState())
@@ -68,10 +69,32 @@ class SkillsCatalogViewModel(
                         Log.d(TAG, "Filtered out current user skills: before=$before, after=${after.size}, filtered=${before - after.size}")
                         after
                     } ?: result.value
-                    Log.d(TAG, "Setting userSkills=${filteredSkills.size}")
+                    
+                    // Get unique user IDs to fetch ratings for
+                    val uniqueUserIds = filteredSkills.map { it.userId }.distinct()
+                    Log.d(TAG, "Unique users to fetch ratings for: ${uniqueUserIds.size}")
+                    
+                    // Fetch ratings for all unique users
+                    val ratingsMap = mutableMapOf<Long, Double>()
+                    uniqueUserIds.forEach { userId ->
+                        when (val ratingResult = repository.getReviews(userId)) {
+                            is NetworkResult.Success -> {
+                                ratingResult.value.averageRating?.let { avg ->
+                                    ratingsMap[userId] = avg
+                                    Log.d(TAG, "Rating for user $userId: $avg")
+                                }
+                            }
+                            is NetworkResult.Error -> {
+                                Log.e(TAG, "Failed to fetch rating for user $userId: ${ratingResult.message}")
+                            }
+                        }
+                    }
+                    
+                    Log.d(TAG, "Setting userSkills=${filteredSkills.size}, ratings=${ratingsMap.size}")
                     state = state.copy(
                         loading = false,
                         userSkills = filteredSkills,
+                        userRatings = ratingsMap,
                         error = null,
                     )
                 }

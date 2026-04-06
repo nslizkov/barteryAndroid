@@ -1,5 +1,6 @@
 package com.example.bartery.ui.tabs
 
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +32,10 @@ class ProfileViewModel(
     data class UiState(
         val loading: Boolean = true,
         val saving: Boolean = false,
+        val uploadingAvatar: Boolean = false,
         val addingSkill: Boolean = false,
         val deletingSkill: Boolean = false,
+        val submittingReview: Boolean = false,
         val isOwnProfile: Boolean = true,
         val profile: UserProfileDto? = null,
         val reviews: List<ReviewDto> = emptyList(),
@@ -43,11 +46,15 @@ class ProfileViewModel(
         val selectedTab: ProfileTab = ProfileTab.Skills,
         val showEditDialog: Boolean = false,
         val showAddSkillDialog: Boolean = false,
+        val showAddReviewDialog: Boolean = false,
         val showDeleteDialog: Boolean = false,
         val skillToDelete: UserSkillDto? = null,
         val editFullName: String = "",
         val editBio: String = "",
         val editAvatarUrl: String = "",
+        val selectedAvatarUri: Uri? = null,
+        val reviewComment: String = "",
+        val reviewRating: Int = 5,
         val error: String? = null,
         val skillError: String? = null,
     )
@@ -101,6 +108,66 @@ class ProfileViewModel(
     fun hideDeleteDialog() {
         Log.d(TAG, "hideDeleteDialog called")
         state = state.copy(showDeleteDialog = false, skillToDelete = null)
+    }
+
+    fun showAddReviewDialog() {
+        Log.d(TAG, "showAddReviewDialog called")
+        state = state.copy(
+            showAddReviewDialog = true,
+            reviewComment = "",
+            reviewRating = 5
+        )
+    }
+
+    fun hideAddReviewDialog() {
+        state = state.copy(showAddReviewDialog = false)
+    }
+
+    fun onReviewCommentChange(value: String) {
+        state = state.copy(reviewComment = value)
+    }
+
+    fun onReviewRatingChange(value: Int) {
+        state = state.copy(reviewRating = value.coerceIn(1, 5))
+    }
+
+    fun submitReview() {
+        Log.d(TAG, "submitReview called: profileId=${state.profile?.id}, rating=${state.reviewRating}, comment='${state.reviewComment}'")
+        val targetUserId = state.profile?.id
+        val comment = state.reviewComment.trim()
+        val rating = state.reviewRating
+
+        if (targetUserId == null) {
+            Log.e(TAG, "submitReview: targetUserId is null")
+            state = state.copy(error = "Не удалось определить пользователя")
+            return
+        }
+
+        // Rating is required (1-5), comment is optional
+        if (rating !in 1..5) {
+            Log.e(TAG, "submitReview: invalid rating: $rating")
+            state = state.copy(error = "Оценка должна быть от 1 до 5")
+            return
+        }
+
+        viewModelScope.launch {
+            Log.d(TAG, "submitReview: setting submittingReview=true")
+            state = state.copy(submittingReview = true, error = null)
+            Log.d(TAG, "submitReview: calling repository.createReview")
+            when (val result = repository.createReview(targetUserId, rating, comment.ifBlank { null })) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "submitReview: API success, review created")
+                    // Refresh reviews after successful submission
+                    loadUserProfile(targetUserId)
+                    hideAddReviewDialog()
+                    state = state.copy(submittingReview = false)
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "submitReview: API error: ${result.message} (code: ${result.httpCode})")
+                    state = state.copy(submittingReview = false, error = result.message)
+                }
+            }
+        }
     }
 
     fun addSkill(
@@ -180,6 +247,57 @@ class ProfileViewModel(
     fun onEditBioChange(value: String) { state = state.copy(editBio = value) }
     fun onEditAvatarUrlChange(value: String) { state = state.copy(editAvatarUrl = value) }
 
+    fun onAvatarSelected(uri: Uri) {
+        Log.d(TAG, "onAvatarSelected: $uri")
+        state = state.copy(selectedAvatarUri = uri, uploadingAvatar = true, error = null)
+        viewModelScope.launch {
+            when (val result = repository.uploadAvatar(uri)) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "Avatar uploaded successfully: ${result.value.avatarUrl}")
+                    Log.d(TAG, "Response user object: ${result.value.user}")
+                    Log.d(TAG, "Current profile before update: ${state.profile?.avatarUrl}")
+                    
+                    // Always create a new profile object with the updated avatarUrl
+                    val currentProfile = state.profile
+                    val updatedProfile = if (currentProfile != null) {
+                        currentProfile.copy(avatarUrl = result.value.avatarUrl)
+                    } else {
+                        result.value.user
+                    }
+                    Log.d(TAG, "Updated profile avatarUrl: ${updatedProfile?.avatarUrl}")
+                    
+                    if (updatedProfile != null) {
+                        state = state.copy(
+                            profile = updatedProfile,
+                            editAvatarUrl = result.value.avatarUrl,
+                            uploadingAvatar = false,
+                            selectedAvatarUri = null,
+                        )
+                        Log.d(TAG, "State updated, profile avatarUrl: ${state.profile?.avatarUrl}")
+                    } else {
+                        Log.w(TAG, "Could not create updated profile, reloading from server")
+                        // Fallback: reload profile from server
+                        loadMyProfile()
+                        state = state.copy(uploadingAvatar = false, selectedAvatarUri = null)
+                    }
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "Avatar upload failed: ${result.message}")
+                    state = state.copy(
+                        uploadingAvatar = false,
+                        selectedAvatarUri = null,
+                        error = result.message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun onAvatarClick() {
+        Log.d(TAG, "onAvatarClick: triggering avatar picker")
+        // This will be handled by the ActivityResultLauncher in the Screen
+    }
+
     fun saveProfile() {
         if (!state.isOwnProfile || state.saving) return
         viewModelScope.launch {
@@ -233,6 +351,7 @@ class ProfileViewModel(
                 is NetworkResult.Success -> {
                     Log.d(TAG, "Profile loaded successfully")
                     val user = profileResult.value.user
+                    Log.d(TAG, "User data: id=${user.id}, username=${user.username}, avatarUrl=${user.avatarUrl}")
                     val reviewsResult = async { repository.getReviews(user.id) }
                     val completedCallsCountResult = async { repository.getCompletedCallsCount(user.id) }
                     val videoCallsResult = async { repository.getVideoCalls() }
@@ -307,7 +426,7 @@ class ProfileViewModel(
                 is NetworkResult.Success -> {
                     val profileResponse = result.value
                     val user = profileResponse.user
-                    Log.d(TAG, "User profile loaded: id=${user.id}, username='${user.username}', fullName='${user.fullName}'")
+                    Log.d(TAG, "User profile loaded: id=${user.id}, username='${user.username}', fullName='${user.fullName}', avatarUrl='${user.avatarUrl}'")
                     
                     val reviewsResult = async { repository.getReviews(userId) }
                     val completedCallsCountResult = async { repository.getCompletedCallsCount(userId) }
@@ -391,16 +510,6 @@ class ProfileViewModelFactory(
             return ProfileViewModel(repository, authRepository, targetUserId) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-    }
-}
-
-internal fun initials(fullName: String?, username: String): String {
-    val source = fullName?.trim().takeUnless { it.isNullOrBlank() } ?: username
-    val parts = source.split(" ").filter { it.isNotBlank() }
-    return when {
-        parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
-        source.isNotEmpty() -> source.take(2).uppercase()
-        else -> "U"
     }
 }
 

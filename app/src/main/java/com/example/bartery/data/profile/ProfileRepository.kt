@@ -1,17 +1,23 @@
 package com.example.bartery.data.profile
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import com.example.bartery.core.network.NetworkResult
 import com.example.bartery.core.network.safeApiCall
 import com.example.bartery.data.profile.api.ProfileApi
 import com.example.bartery.data.profile.model.AddSkillRequest
 import com.example.bartery.data.profile.model.AddSkillResponse
+import com.example.bartery.data.profile.model.AvatarUploadResponse
 import com.example.bartery.data.profile.model.CompletedCallsCountResponse
 import com.example.bartery.data.profile.model.ConversationsResponse
 import com.example.bartery.data.profile.model.CreateCallRequest
+import com.example.bartery.data.profile.model.CreateReviewRequest
+import com.example.bartery.data.profile.model.CreateReviewResponse
 import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.MessageDto
 import com.example.bartery.data.profile.model.MessagesResponse
+import com.example.bartery.data.profile.model.ReviewDto
 import com.example.bartery.data.profile.model.ReviewsResponse
 import com.example.bartery.data.profile.model.SendMessageRequest
 import com.example.bartery.data.profile.model.SendMessageResponse
@@ -24,16 +30,29 @@ import com.example.bartery.data.profile.model.UserSkillCatalogDto
 import com.example.bartery.data.profile.model.VideoCallDto
 import com.example.bartery.data.profile.model.VideoCallResponse
 import com.squareup.moshi.Moshi
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okio.BufferedSource
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import java.io.FileOutputStream
 
 class ProfileRepository(
     private val api: ProfileApi,
     private val moshi: Moshi,
+    private val context: Context,
 ) {
-    suspend fun getMyProfile(): NetworkResult<UserProfileResponse> =
-        safeApiCall(moshi) { api.getMyProfile() }
+    suspend fun getMyProfile(): NetworkResult<UserProfileResponse> = safeApiCall(moshi) {
+        val response = api.getMyProfile()
+        Log.d("Bartery-ProfileRepository", "getMyProfile: userId=${response.user.id}, username=${response.user.username}, avatarUrl=${response.user.avatarUrl}")
+        response
+    }
 
-    suspend fun getUserProfile(id: Long): NetworkResult<UserProfileResponse> =
-        safeApiCall(moshi) { api.getUserProfile(id) }
+    suspend fun getUserProfile(id: Long): NetworkResult<UserProfileResponse> = safeApiCall(moshi) {
+        val response = api.getUserProfile(id)
+        Log.d("Bartery-ProfileRepository", "getUserProfile: userId=${response.user.id}, username=${response.user.username}, avatarUrl=${response.user.avatarUrl}")
+        response
+    }
 
     suspend fun updateMyProfile(
         fullName: String,
@@ -46,6 +65,39 @@ class ProfileRepository(
             avatarUrl = avatarUrl?.trim()?.ifBlank { null },
         )
         return safeApiCall(moshi) { api.updateMyProfile(body) }
+    }
+
+    suspend fun uploadAvatar(imageUri: Uri): NetworkResult<AvatarUploadResponse> {
+        Log.d("Bartery-ProfileRepository", "uploadAvatar called with uri: $imageUri")
+        return try {
+            val file = uriToFile(imageUri)
+            Log.d("Bartery-ProfileRepository", "Created temp file: ${file.absolutePath}, size: ${file.length()} bytes")
+            // Use image/jpeg content type as per API spec
+            val requestFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
+            val body = MultipartBody.Part.createFormData("avatar", file.name, requestFile)
+            Log.d("Bartery-ProfileRepository", "Making API call to upload avatar with field name 'avatar'")
+            val response = api.uploadAvatar(body)
+            Log.d("Bartery-ProfileRepository", "Avatar upload succeeded, avatarUrl: ${response.avatarUrl}")
+            NetworkResult.Success(response)
+        } catch (e: retrofit2.HttpException) {
+            val errorBody = e.response()?.errorBody()?.string()
+            Log.e("Bartery-ProfileRepository", "Avatar upload HTTP error: ${e.code()}, body: $errorBody", e)
+            NetworkResult.Error(message = "Ошибка загрузки аватара: $errorBody", httpCode = e.code())
+        } catch (e: Exception) {
+            Log.e("Bartery-ProfileRepository", "Avatar upload failed", e)
+            NetworkResult.Error(message = "Ошибка загрузки аватара: ${e.message}", httpCode = null)
+        }
+    }
+
+    private fun uriToFile(uri: Uri): File {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Cannot open input stream for URI: $uri")
+        val tempFile = File.createTempFile("avatar_", ".jpg", context.cacheDir)
+        FileOutputStream(tempFile).use { output ->
+            inputStream.copyTo(output)
+        }
+        inputStream.close()
+        return tempFile
     }
 
     suspend fun addSkill(skillId: Long, type: String, proficiencyLevel: Int? = null, description: String? = null): NetworkResult<AddSkillResponse> {
@@ -131,19 +183,67 @@ class ProfileRepository(
     // Messages operations
     suspend fun getConversations(): NetworkResult<ConversationsResponse> {
         Log.d("Bartery-ProfileRepository", "Fetching conversations")
-        return safeApiCall(moshi) {
+        return try {
             val response = api.getConversations()
-            Log.d("Bartery-ProfileRepository", "Conversations response: $response")
-            response
+            if (response.isSuccessful) {
+                val body = response.body()
+                Log.d("Bartery-ProfileRepository", "Conversations response: $body")
+                NetworkResult.Success(body!!)
+            } else {
+                val errorBody = response.errorBody()?.source()?.readUtf8() ?: "(no body)"
+                Log.e("Bartery-ProfileRepository", "getConversations HTTP ${response.code()}: $errorBody")
+                NetworkResult.Error("HTTP ${response.code()}: $errorBody", response.code())
+            }
+        } catch (e: Exception) {
+            Log.e("Bartery-ProfileRepository", "getConversations exception", e)
+            NetworkResult.Error(e.message ?: "Unknown error", null)
         }
     }
 
-    suspend fun getMessages(userId: Long): NetworkResult<MessagesResponse> =
-        safeApiCall(moshi) { api.getMessages(userId) }
+    suspend fun getMessages(userId: Long): NetworkResult<MessagesResponse> {
+        return try {
+            val response = api.getMessages(userId)
+            if (response.isSuccessful) {
+                val body = response.body()
+                Log.d("Bartery-ProfileRepository", "getMessages response: $body")
+                NetworkResult.Success(body!!)
+            } else {
+                val errorBody = response.errorBody()?.source()?.readUtf8() ?: "(no body)"
+                Log.e("Bartery-ProfileRepository", "getMessages HTTP ${response.code()}: $errorBody")
+                NetworkResult.Error("HTTP ${response.code()}: $errorBody", response.code())
+            }
+        } catch (e: Exception) {
+            Log.e("Bartery-ProfileRepository", "getMessages exception", e)
+            NetworkResult.Error(e.message ?: "Unknown error", null)
+        }
+    }
 
     suspend fun sendMessage(receiverId: Long, content: String): NetworkResult<SendMessageResponse> {
         val body = SendMessageRequest(receiverId = receiverId, content = content.trim())
-        return safeApiCall(moshi) { api.sendMessage(body) }
+        return try {
+            Log.d("Bartery-ProfileRepository", "sendMessage request: $body")
+            val response = api.sendMessage(body)
+            if (response.isSuccessful) {
+                val responseBody = response.body()
+                Log.d("Bartery-ProfileRepository", "sendMessage success: $responseBody")
+                NetworkResult.Success(responseBody!!)
+            } else {
+                val errorBody = response.errorBody()?.source()?.readUtf8() ?: "(no body)"
+                Log.e("Bartery-ProfileRepository", "sendMessage HTTP ${response.code()}: $errorBody")
+                NetworkResult.Error("HTTP ${response.code()}: $errorBody", response.code())
+            }
+        } catch (e: Exception) {
+            Log.e("Bartery-ProfileRepository", "sendMessage exception", e)
+            NetworkResult.Error(e.message ?: "Unknown error", null)
+        }
+    }
+
+    suspend fun createReview(reviewedId: Long, rating: Int, comment: String?): NetworkResult<ReviewDto> {
+        val body = CreateReviewRequest(reviewedId = reviewedId, rating = rating, comment = comment?.trim()?.ifBlank { null })
+        return when (val result = safeApiCall(moshi) { api.createReview(body) }) {
+            is NetworkResult.Success -> NetworkResult.Success(result.value.review)
+            is NetworkResult.Error -> result
+        }
     }
 }
 

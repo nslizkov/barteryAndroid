@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.ProfileRepository
 import com.example.bartery.data.profile.model.ConversationDto
@@ -135,7 +136,7 @@ fun ChatsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(77.dp)
+                            .height(54.dp)
                             .padding(16.dp),
                     ) {
                         Text(
@@ -250,7 +251,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "😊",
+            text = "(✧ᗜ✧)",
             style = MaterialTheme.typography.displaySmall.copy(
                 fontSize = 48.sp,
             ),
@@ -299,11 +300,71 @@ private fun ConversationItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (!conversation.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = conversation.avatarUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val resolvedUrl = AppGraph.resolveImageUrl(conversation.avatarUrl)
+                    Log.d(TAG, "ChatsScreen: Loading conversation avatar - raw=${conversation.avatarUrl}, resolved=$resolvedUrl, username=${conversation.username}")
+                    if (resolvedUrl != null) {
+                        val initials = conversation.fullName?.split(" ")?.let { parts ->
+                            when {
+                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                conversation.fullName.isNotEmpty() -> conversation.fullName.take(2).uppercase()
+                                else -> conversation.username.take(2).uppercase()
+                            }
+                        } ?: conversation.username.take(2).uppercase()
+                        SubcomposeAsyncImage(
+                            model = resolvedUrl,
+                            contentDescription = "Avatar of ${conversation.username}",
+                            modifier = Modifier.fillMaxSize(),
+                            imageLoader = AppGraph.imageLoader,
+                            loading = {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                        ),
+                                    )
+                                }
+                            },
+                            error = {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    } else {
+                        Log.e(TAG, "ChatsScreen: resolvedUrl is null for avatarUrl=${conversation.avatarUrl}, showing initials")
+                        // Show initials as fallback
+                        val initials = conversation.fullName?.split(" ")?.let { parts ->
+                            when {
+                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                conversation.fullName.isNotEmpty() -> conversation.fullName.take(2).uppercase()
+                                else -> conversation.username.take(2).uppercase()
+                            }
+                        } ?: conversation.username.take(2).uppercase()
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            ),
+                        )
+                    }
                 } else {
                     Text(
                         text = initials,
@@ -322,7 +383,7 @@ private fun ConversationItem(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = conversation.fullName ?: conversation.username,
+                    text = conversation.fullName?.takeIf { it.isNotBlank() } ?: conversation.username,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,

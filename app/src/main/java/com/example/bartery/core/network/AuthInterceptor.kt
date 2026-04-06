@@ -7,9 +7,9 @@ import com.example.bartery.core.auth.TokenStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Response
-import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 private const val TAG = "Bartery-AuthInterceptor"
 
@@ -19,40 +19,31 @@ class AuthInterceptor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = runBlocking { tokenStore.tokenFlow.first() }
-        val request = chain.request().newBuilder()
+        val originalRequest = chain.request()
+        val request = originalRequest.newBuilder()
             .apply {
                 if (!token.isNullOrBlank()) {
                     header("Authorization", "Bearer $token")
+                } else {
+                    Log.w(TAG, "No token available for ${originalRequest.url}")
                 }
             }
             .build()
         
-        Log.d(TAG, "Request: ${request.method} ${request.url}")
+        Log.d(TAG, "Request: ${request.method} ${request.url} ${if (request.header("Authorization") != null) "[AUTH]" else "[NO AUTH]"}")
         
         val response = chain.proceed(request)
         
         Log.d(TAG, "Response code: ${response.code} for ${request.url}")
         
-        // Log response body for debugging (careful with large responses)
-        val bodyString = response.body?.string()
-        bodyString?.let {
-            if (it.length > 500) {
-                Log.d(TAG, "Response body (truncated): ${it.take(500)}...")
-            } else {
-                Log.d(TAG, "Response body: $it")
-            }
+        // Ensure response body is not null to avoid OkHttp crash
+        val safeResponse = if (response.body == null) {
+            response.newBuilder()
+                .body("".toResponseBody("text/plain".toMediaTypeOrNull()))
+                .build()
+        } else {
+            response
         }
-        
-        // Recreate the response body since we consumed it
-        val newBody: ResponseBody? = bodyString?.let { body ->
-            response.body?.contentType()?.let { contentType ->
-                ResponseBody.create(contentType, body)
-            }
-        }
-        
-        val newResponse = response.newBuilder()
-            .body(newBody)
-            .build()
         
         if (response.code == 401) {
             runBlocking { tokenStore.clearToken() }
@@ -62,7 +53,7 @@ class AuthInterceptor(
             }
         }
         
-        return newResponse
+        return safeResponse
     }
 }
 

@@ -37,7 +37,6 @@ import com.example.bartery.ui.tabs.ChatScreen
 import com.example.bartery.ui.tabs.ChatsScreen
 import com.example.bartery.ui.tabs.ChatViewModel
 import com.example.bartery.ui.tabs.ChatViewModelFactory
-import com.example.bartery.ui.tabs.HomeScreen
 import com.example.bartery.ui.tabs.ProfileScreen
 import com.example.bartery.ui.tabs.ProfileViewModel
 import com.example.bartery.ui.tabs.ProfileViewModelFactory
@@ -64,7 +63,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
     data class TabItem(val route: MainRoute, val label: String, val iconRes: Int)
     
     val items = listOf(
-        TabItem(MainRoute.Home, "Главная", com.example.bartery.R.drawable.ic_home),
         TabItem(MainRoute.SkillsCatalog, "Каталог", com.example.bartery.R.drawable.ic_skills),
         TabItem(MainRoute.Chats, "Чаты", com.example.bartery.R.drawable.ic_chat),
         TabItem(MainRoute.Profile, "Профиль", com.example.bartery.R.drawable.ic_profile),
@@ -170,7 +168,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .padding(innerPadding),
         ) {
-            composable(MainRoute.Home.route) { HomeScreen() }
             composable(MainRoute.SkillsCatalog.route) {
                 val currentUserId = profileViewModel.state.profile?.id
                 val skillsCatalogViewModel: SkillsCatalogViewModel = viewModel(
@@ -228,4 +225,3 @@ fun MainScreen(modifier: Modifier = Modifier) {
         }
     }
 }
-

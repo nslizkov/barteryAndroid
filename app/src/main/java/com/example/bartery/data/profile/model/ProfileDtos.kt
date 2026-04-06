@@ -36,6 +36,11 @@ data class UpdateProfileRequest(
     @Json(name = "avatar_url") val avatarUrl: String? = null,
 )
 
+data class AvatarUploadResponse(
+    @Json(name = "user") val user: UserProfileDto,
+    @Json(name = "avatar_url") val avatarUrl: String,
+)
+
 data class AddSkillRequest(
     @Json(name = "skill_id") val skillId: Long,
     @Json(name = "type") val type: String,
@@ -163,5 +168,15 @@ data class SendMessageResponse(
 
 data class CompletedCallsCountResponse(
     @Json(name = "completed_calls_count") val completedCallsCount: Int,
+)
+
+data class CreateReviewRequest(
+    @Json(name = "reviewed_id") val reviewedId: Long,
+    @Json(name = "rating") val rating: Int,
+    @Json(name = "comment") val comment: String? = null,
+)
+
+data class CreateReviewResponse(
+    @Json(name = "review") val review: ReviewDto,
 )
 

@@ -53,6 +53,9 @@ class ChatViewModel(
                 is NetworkResult.Success -> {
                     Log.d(TAG, "loadConversations success: ${result.value.conversations.size} conversations")
                     Log.d(STATE_TAG, "Repository returned ${result.value.conversations.size} conversations")
+                    result.value.conversations.forEach { conv ->
+                        Log.d(TAG, "Conversation: id=${conv.id}, username=${conv.username}, avatarUrl=${conv.avatarUrl}")
+                    }
                     // Sort conversations by lastAt timestamp (most recent first)
                     val sortedConversations = result.value.conversations.sortedByDescending {
                         it.lastAt ?: ""
@@ -128,7 +131,7 @@ class ChatViewModel(
             when (val result = profileRepository.getUserProfile(userId)) {
                 is NetworkResult.Success -> {
                     Log.d(TAG, "loadUserProfile success: ${result.value.user.fullName}")
-                    Log.d(STATE_TAG, "Repository returned user: id=${result.value.user.id}, username=${result.value.user.username}")
+                    Log.d(STATE_TAG, "Repository returned user: id=${result.value.user.id}, username=${result.value.user.username}, avatarUrl=${result.value.user.avatarUrl}")
                     val conversation = ConversationDto(
                         id = result.value.user.id,
                         username = result.value.user.username,

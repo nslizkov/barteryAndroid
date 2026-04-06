@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.model.UserSkillCatalogDto
 import com.example.bartery.ui.theme.BarteryBg
@@ -276,8 +277,10 @@ fun SkillsCatalogScreen(
             ) {
                 skillsList.forEach { skill ->
                     item(key = skill.skillId ?: skill.userId) {
+                        val rating = viewModel.state.userRatings[skill.userId]
                         SkillCard(
                             skill = skill,
+                            rating = rating,
                             onClick = {
                                 navController?.navigate("skill_detail/${skill.skillId}")
                             },
@@ -317,6 +320,7 @@ private fun CategoryChip(
 @Composable
 private fun SkillCard(
     skill: UserSkillCatalogDto,
+    rating: Double?,
     onClick: () -> Unit,
 ) {
     val levelText = when (skill.proficiencyLevel) {
@@ -340,7 +344,7 @@ private fun SkillCard(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Top row: category and level badges
+        // Top row: category, type, and level badges
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -364,6 +368,34 @@ private fun SkillCard(
                         ),
                     )
                 }
+            }
+
+            // Type badge (teach/learn)
+            val typeBadgeColor = if (skill.type.equals("teach", ignoreCase = true)) {
+                BarteryGreen.copy(alpha = 0.1f)
+            } else {
+                BarteryBorder.copy(alpha = 0.3f)
+            }
+            val typeBadgeTextColor = if (skill.type.equals("teach", ignoreCase = true)) {
+                BarteryGreen
+            } else {
+                BarteryTextPrimary
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(typeBadgeColor)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = typeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = typeBadgeTextColor,
+                    ),
+                )
             }
 
             // Level badge
@@ -455,32 +487,100 @@ private fun SkillCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Avatar placeholder
+                // Avatar with image loading
                 Box(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(BarteryGreen.copy(alpha = 0.1f)),
+                        .background(if (skill.avatarUrl.isNullOrBlank()) BarteryGreen.copy(alpha = 0.1f) else Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val initials = skill.fullName?.split(" ")?.let { parts ->
-                        when {
-                            parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
-                            skill.fullName.isNotEmpty() -> skill.fullName.take(2).uppercase()
-                            else -> skill.username.take(2).uppercase()
+                    if (!skill.avatarUrl.isNullOrBlank()) {
+                        val resolvedUrl = AppGraph.resolveImageUrl(skill.avatarUrl)
+                        Log.d(TAG, "SkillsCatalog: Loading user avatar - raw=${skill.avatarUrl}, resolved=$resolvedUrl, username=${skill.username}")
+                        if (resolvedUrl != null) {
+                            val initials = skill.fullName?.split(" ")?.let { parts ->
+                                when {
+                                    parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                    skill.fullName.isNotEmpty() -> skill.fullName.take(2).uppercase()
+                                    else -> skill.username.take(2).uppercase()
+                                }
+                            } ?: skill.username.take(2).uppercase()
+                            SubcomposeAsyncImage(
+                                model = resolvedUrl,
+                                contentDescription = "Avatar of ${skill.username}",
+                                modifier = Modifier.fillMaxSize(),
+                                imageLoader = AppGraph.imageLoader,
+                                loading = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = initials,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                lineHeight = 15.sp,
+                                                color = BarteryGreen,
+                                            ),
+                                        )
+                                    }
+                                },
+                                error = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = initials,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                lineHeight = 15.sp,
+                                                color = BarteryGreen,
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                        } else {
+                            Log.e(TAG, "SkillsCatalog: resolvedUrl is null for avatarUrl=${skill.avatarUrl}, showing initials")
+                            // Show initials as fallback
+                            val initials = skill.fullName?.split(" ")?.let { parts ->
+                                when {
+                                    parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                    skill.fullName.isNotEmpty() -> skill.fullName.take(2).uppercase()
+                                    else -> skill.username.take(2).uppercase()
+                                }
+                            } ?: skill.username.take(2).uppercase()
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp,
+                                    color = BarteryGreen,
+                                ),
+                            )
                         }
-                    } ?: skill.username.take(2).uppercase()
-                    Text(
-                        text = initials,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            lineHeight = 15.sp,
-                            color = BarteryGreen,
-                        ),
-                    )
+                    } else {
+                        val initials = skill.fullName?.split(" ")?.let { parts ->
+                            when {
+                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                skill.fullName.isNotEmpty() -> skill.fullName.take(2).uppercase()
+                                else -> skill.username.take(2).uppercase()
+                            }
+                        } ?: skill.username.take(2).uppercase()
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                color = BarteryGreen,
+                            ),
+                        )
+                    }
                 }
                 Text(
-                    text = skill.fullName ?: skill.username,
+                    text = skill.fullName?.takeIf { it.isNotBlank() } ?: skill.username,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -489,28 +589,28 @@ private fun SkillCard(
                 )
             }
 
-            // Rating placeholder
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                /*
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = BarteryGreen,
-                )
-                Text(
-                    text = "4.8",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = BarteryTextPrimary,
-                    ),
-                )
-                */
+            // Rating display
+            if (rating != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = BarteryGreen,
+                    )
+                    Text(
+                        text = String.format("%.1f", rating),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = BarteryTextPrimary,
+                        ),
+                    )
+                }
             }
         }
     }

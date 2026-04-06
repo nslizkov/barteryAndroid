@@ -1,6 +1,9 @@
 package com.example.bartery.ui.tabs
 
+import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -60,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,12 +72,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ErrorResult
 import com.example.bartery.AppGraph
 import com.example.bartery.R
 import com.example.bartery.data.profile.model.ReviewDto
@@ -107,6 +115,17 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(AppGraph.profileRepository, AppGraph.authRepository)),
 ) {
     val state = profileViewModel.state
+    val context = LocalContext.current
+
+    // Gallery picker launcher for avatar
+    val avatarPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            Log.d(TAG, "Avatar selected from gallery: $uri")
+            profileViewModel.onAvatarSelected(uri)
+        }
+    }
 
     LaunchedEffect(Unit) {
         profileViewModel.refresh()
@@ -118,9 +137,10 @@ fun ProfileScreen(
             bio = state.editBio,
             avatarUrl = state.editAvatarUrl,
             saving = state.saving,
+            uploadingAvatar = state.uploadingAvatar,
             onFullName = profileViewModel::onEditFullNameChange,
             onBio = profileViewModel::onEditBioChange,
-            onAvatar = profileViewModel::onEditAvatarUrlChange,
+            onAvatarPickClick = { avatarPickerLauncher.launch("image/*") },
             onSave = profileViewModel::saveProfile,
             onDismiss = profileViewModel::hideEditDialog,
         )
@@ -145,6 +165,18 @@ fun ProfileScreen(
                 profileViewModel.hideDeleteDialog()
             },
             deleting = state.deletingSkill
+        )
+    }
+
+    if (state.showAddReviewDialog) {
+        AddReviewDialog(
+            comment = state.reviewComment,
+            rating = state.reviewRating,
+            submitting = state.submittingReview,
+            onCommentChange = profileViewModel::onReviewCommentChange,
+            onRatingChange = profileViewModel::onReviewRatingChange,
+            onConfirm = profileViewModel::submitReview,
+            onDismiss = profileViewModel::hideAddReviewDialog,
         )
     }
 
@@ -206,12 +238,27 @@ fun ProfileScreen(
             }
 
             val rootNavController = LocalRootNavController.current
+
+            // Gallery picker launcher for avatar (when clicking on avatar in profile)
+            val avatarPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent()
+            ) { uri: Uri? ->
+                if (uri != null) {
+                    Log.d(TAG, "Avatar selected from gallery (header click): $uri")
+                    profileViewModel.onAvatarSelected(uri)
+                }
+            }
+
             ProfileHeader(
                 profile = profile,
                 avgRating = state.averageRating,
                 reviewsTotal = state.reviewTotal,
                 isOwn = state.isOwnProfile,
                 onEditClick = profileViewModel::showEditDialog,
+                onAvatarClick = if (state.isOwnProfile) {
+                    { avatarPickerLauncher.launch("image/*") }
+                } else null,
+                uploadingAvatar = state.uploadingAvatar,
                 onMessageClick = {
                     Log.d(TAG, "Message clicked for user ${profile.id}, navController=$navController")
                     navController?.navigate(MainRoute.Chat.createRoute(profile.id))
@@ -264,7 +311,23 @@ fun ProfileScreen(
                         skills = mySkills(profile),
                         navController = navController,
                     )
-                    1 -> ReviewsTabContent(state.reviews)
+                    1 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Add review button for other users
+                        Button(
+                            onClick = profileViewModel::showAddReviewDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BarteryGreen, contentColor = Color.White)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Добавить отзыв")
+                        }
+                        ReviewsTabContent(state.reviews)
+                    }
                 }
             }
 
@@ -282,10 +345,11 @@ private fun ProfileHeader(
     reviewsTotal: Int?,
     isOwn: Boolean,
     onEditClick: () -> Unit,
+    onAvatarClick: (() -> Unit)? = null,
+    uploadingAvatar: Boolean = false,
     onMessageClick: () -> Unit,
     onLogoutClick: () -> Unit = {},
 ) {
-    val fullName = profile.fullName?.takeIf { it.isNotBlank() } ?: profile.username
     val skills = mySkills(profile).mapNotNull { it.skillName }.take(5)
 
     Column(
@@ -303,23 +367,90 @@ private fun ProfileHeader(
                 modifier = Modifier
                     .size(80.dp)
                     .clip(CircleShape)
-                    .background(BarteryChipBg),
+                    .background(BarteryChipBg)
+                    .then(
+                        if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick)
+                        else Modifier
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                if (!profile.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = profile.avatarUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
+                if (uploadingAvatar) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(40.dp),
+                        strokeWidth = 3.dp,
+                        color = BarteryGreen,
                     )
+                } else if (!profile.avatarUrl.isNullOrBlank()) {
+                    val resolvedUrl = AppGraph.resolveImageUrl(profile.avatarUrl)
+                    Log.d(TAG, "ProfileScreen: Loading avatar - raw=${profile.avatarUrl}, resolved=$resolvedUrl, username=${profile.username}")
+                    if (resolvedUrl != null) {
+                        val initials = profile.fullName?.split(" ")?.let { parts ->
+                            when {
+                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                profile.fullName.isNotEmpty() -> profile.fullName.take(2).uppercase()
+                                else -> profile.username.take(2).uppercase()
+                            }
+                        } ?: profile.username.take(2).uppercase()
+                        SubcomposeAsyncImage(
+                            model = resolvedUrl,
+                            contentDescription = "Avatar of ${profile.username}",
+                            modifier = Modifier.fillMaxSize(),
+                            imageLoader = AppGraph.imageLoader,
+                            loading = { Log.d(TAG, "Avatar loading started for $resolvedUrl")
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = BarteryGreen,
+                                        ),
+                                    )
+                                }
+                            },
+                            error = { errorResult -> Log.e(TAG, "Avatar loading failed for URL: $resolvedUrl, error: $errorResult")
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = BarteryGreen,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    } else {
+                        Log.e(TAG, "ProfileScreen: resolvedUrl is null for avatarUrl=${profile.avatarUrl}, showing initials")
+                        // Show initials as fallback
+                        val initials = profile.fullName?.split(" ")?.let { parts ->
+                            when {
+                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                profile.fullName.isNotEmpty() -> profile.fullName.take(2).uppercase()
+                                else -> profile.username.take(2).uppercase()
+                            }
+                        } ?: profile.username.take(2).uppercase()
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = BarteryGreen,
+                            ),
+                        )
+                    }
                 } else {
-                    val initials = fullName.split(" ").let { parts ->
+                    val initials = profile.fullName?.split(" ")?.let { parts ->
                         when {
                             parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
-                            fullName.isNotEmpty() -> fullName.take(2).uppercase()
+                            profile.fullName.isNotEmpty() -> profile.fullName.take(2).uppercase()
                             else -> profile.username.take(2).uppercase()
                         }
-                    }
+                    } ?: profile.username.take(2).uppercase()
                     Text(
                         text = initials,
                         style = MaterialTheme.typography.headlineSmall.copy(
@@ -335,7 +466,7 @@ private fun ProfileHeader(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = fullName,
+                    text = profile.fullName?.takeIf { it.isNotBlank() } ?: profile.username,
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = BarteryTextPrimary,
                 )
@@ -354,7 +485,7 @@ private fun ProfileHeader(
                         )
                     }
                     Text(
-                        text = "(${reviewsTotal ?: 0} отзывов)",
+                        text = "(${reviewsTotal ?: 0})",
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                         color = BarteryTextMuted,
                     )
@@ -897,7 +1028,7 @@ private fun VideoCallItem(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = call.otherName ?: call.otherUsername ?: "Пользователь",
+                    text = call.otherName?.takeIf { it.isNotBlank() } ?: call.otherUsername ?: "Пользователь",
                     color = BarteryTextPrimary,
                     style = MaterialTheme.typography.titleSmall,
                 )
@@ -978,15 +1109,27 @@ private fun ReviewsTabContent(reviews: List<ReviewDto>) {
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = review.reviewerName ?: review.reviewerUsername ?: "Пользователь",
+                        text = review.reviewerName?.takeIf { it.isNotBlank() } ?: review.reviewerUsername ?: "Пользователь",
                         color = BarteryTextPrimary,
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    Text(
-                        text = "Оценка: ${review.rating ?: "—"}",
-                        color = BarteryGreen,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val rating = review.rating ?: 0
+                        repeat(5) { index ->
+                            Text(
+                                text = "★",
+                                color = if (index < rating) {
+                                    Color(0xFFFFC107)
+                                } else {
+                                    Color(0xFFE0E0E0)
+                                },
+                                fontSize = 16.sp,
+                            )
+                        }
+                    }
                     Text(
                         text = review.comment ?: "Без комментария",
                         color = BarteryTextMuted,
@@ -1031,9 +1174,10 @@ private fun EditProfileSheet(
     bio: String,
     avatarUrl: String,
     saving: Boolean,
+    uploadingAvatar: Boolean,
     onFullName: (String) -> Unit,
     onBio: (String) -> Unit,
-    onAvatar: (String) -> Unit,
+    onAvatarPickClick: () -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1044,7 +1188,21 @@ private fun EditProfileSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.widthIn(max = 420.dp)) {
                 OutlinedTextField(value = fullName, onValueChange = onFullName, label = { Text("Имя") }, singleLine = true)
                 OutlinedTextField(value = bio, onValueChange = onBio, label = { Text("О себе") }, minLines = 3)
-                OutlinedTextField(value = avatarUrl, onValueChange = onAvatar, label = { Text("Avatar URL") }, singleLine = true)
+                Button(
+                    onClick = onAvatarPickClick,
+                    enabled = !uploadingAvatar,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (uploadingAvatar) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Загрузка аватарки...")
+                    } else {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Выбрать аватарку из галереи")
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1094,6 +1252,105 @@ private fun DeleteSkillDialog(
     )
 }
 
+@Composable
+private fun AddReviewDialog(
+    comment: String,
+    rating: Int,
+    submitting: Boolean,
+    onCommentChange: (String) -> Unit,
+    onRatingChange: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Оставить отзыв") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .widthIn(min = 400.dp, max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Rating display
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Оценка: $rating",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = BarteryGreen,
+                        ),
+                    )
+                }
+                
+                // Rating slider
+                Slider(
+                    value = rating.toFloat(),
+                    onValueChange = { newValue ->
+                        onRatingChange(newValue.toInt())
+                    },
+                    valueRange = 1f..5f,
+                    steps = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                
+                // Rating indicators
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("1", style = MaterialTheme.typography.bodySmall, color = BarteryTextMuted)
+                    Text("2", style = MaterialTheme.typography.bodySmall, color = BarteryTextMuted)
+                    Text("3", style = MaterialTheme.typography.bodySmall, color = BarteryTextMuted)
+                    Text("4", style = MaterialTheme.typography.bodySmall, color = BarteryTextMuted)
+                    Text("5", style = MaterialTheme.typography.bodySmall, color = BarteryTextMuted)
+                }
+                
+                // Comment field
+                OutlinedTextField(
+                    value = comment,
+                    onValueChange = onCommentChange,
+                    label = { Text("Комментарий (необязательно)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 5,
+                    singleLine = false,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !submitting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (submitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                } else {
+                    Text("Подтвердить")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !submitting
+            ) {
+                Text("Отмена")
+            }
+        },
+    )
+}
+
 internal fun timeOnPlatform(createdAt: String?): String? {
     if (createdAt == null) return null
     return try {
@@ -1104,27 +1361,26 @@ internal fun timeOnPlatform(createdAt: String?): String? {
         when {
             duration.toDays() >= 365 -> {
                 val years = duration.toDays() / 365
-                val months = (duration.toDays() % 365) / 30
-                if (months > 0) "$years лет $months мес" else "$years лет"
+                "$years лет"
             }
             duration.toDays() >= 30 -> {
                 val months = duration.toDays() / 30
-                val days = duration.toDays() % 30
-                if (days > 0) "$months мес $days дн" else "$months мес"
+                "$months мес"
             }
             duration.toDays() >= 1 -> {
                 val days = duration.toDays()
-                val hours = duration.toHours() % 24
-                if (hours > 0) "$days дн $hours ч" else "$days дн"
+                "$days дн"
             }
             duration.toHours() >= 1 -> {
                 val hours = duration.toHours()
-                val minutes = duration.toMinutes() % 60
-                if (minutes > 0) "$hours ч $minutes мин" else "$hours ч"
+                "$hours ч"
+            }
+            duration.toMinutes() >= 1 -> {
+                val minutes = duration.toMinutes()
+                "$minutes мин"
             }
             else -> {
-                val minutes = duration.toMinutes()
-                if (minutes > 0) "$minutes мин" else "< мин"
+                "< мин"
             }
         }
     } catch (e: Exception) {

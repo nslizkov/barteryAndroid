@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "126568560395",
+    "project_id": "bartery-1",
+    "storage_bucket": "bartery-1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:126568560395:android:642c2da38a52eeb0bf940e",
+        "android_client_info": {
+          "package_name": "com.example.bartery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyASAKNn1bPmqGQDwLfgeIVmSHnXOIMzMEo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

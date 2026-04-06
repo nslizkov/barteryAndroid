@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -34,6 +36,72 @@ import com.example.bartery.ui.tabs.ProfileViewModelFactory
 import kotlinx.coroutines.launch
 
 @Composable
+private fun DescriptionDialog(
+    skillName: String,
+    description: String,
+    onDescriptionChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    submitting: Boolean
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Добавить навык") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .widthIn(min = 350.dp, max = 500.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "Опишите свой опыт с навыком \"$skillName\"",
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Medium,
+                        color = BarteryTextPrimary,
+                    ),
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = onDescriptionChange,
+                    label = { Text("Распишите свой опыт для навыка $skillName") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    maxLines = 8,
+                    singleLine = false,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !submitting && description.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (submitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                } else {
+                    Text("Добавить")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !submitting
+            ) {
+                Text("Отмена")
+            }
+        },
+    )
+}
+
+@Composable
 fun AddSkillScreen(
     onSkillAdded: () -> Unit,
     modifier: Modifier = Modifier,
@@ -43,6 +111,8 @@ fun AddSkillScreen(
     val selectedTypeState = remember { mutableStateOf("teach") }
     val proficiencyState = remember { mutableStateOf(1) }
     val searchQueryState = remember { mutableStateOf("") }
+    val showDescriptionDialog = remember { mutableStateOf(false) }
+    val descriptionState = remember { mutableStateOf("") }
     val state = viewModel.state
     val scope = rememberCoroutineScope()
 
@@ -128,49 +198,50 @@ fun AddSkillScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredSkills) { skill ->
-                            val isSelected = selectedSkillState.value?.skillId == skill.skillId
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) BarteryChipBg else Color.White,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSelected) BarteryChipBg else BarteryBorder
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedSkillState.value = skill }
-                            ) {
-                                Row(
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(filteredSkills) { skill ->
+                                val isSelected = selectedSkillState.value?.skillId == skill.skillId
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) BarteryChipBg else Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        if (isSelected) BarteryChipBg else BarteryBorder
+                                    ),
                                     modifier = Modifier
-                                        .padding(12.dp)
-                                        .fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .fillMaxWidth()
+                                        .clickable { selectedSkillState.value = skill }
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = skill.skillName ?: "Без названия",
-                                            color = if (isSelected) BarteryChipText else BarteryTextPrimary,
-                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        if (!skill.categoryName.isNullOrBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(12.dp)
+                                            .fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = skill.categoryName,
-                                                color = if (isSelected) BarteryChipText else BarteryTextMuted,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier.padding(top = 4.dp)
+                                                text = skill.skillName ?: "Без названия",
+                                                color = if (isSelected) BarteryChipText else BarteryTextPrimary,
+                                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
                                             )
+                                            if (!skill.categoryName.isNullOrBlank()) {
+                                                Text(
+                                                    text = skill.categoryName,
+                                                    color = if (isSelected) BarteryChipText else BarteryTextMuted,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(top = 4.dp)
+                                                )
+                                            }
                                         }
+                                        RadioButton(
+                                            selected = isSelected,
+                                            onClick = { selectedSkillState.value = skill }
+                                        )
                                     }
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = { selectedSkillState.value = skill }
-                                    )
                                 }
                             }
                         }
@@ -255,15 +326,7 @@ fun AddSkillScreen(
                             viewModel.setSkillError("Невозможно добавить навык без ID")
                             Log.d("Bartery-AddSkillScreen", "Skill has null ID, cannot add")
                         } else {
-                            viewModel.addSkill(
-                                skillId = skill.skillId,
-                                type = selectedTypeState.value,
-                                proficiencyLevel = proficiencyState.value,
-                                onSuccess = {
-                                    Log.d("Bartery-AddSkillScreen", "onSuccess callback invoked")
-                                    onSkillAdded()
-                                }
-                            )
+                            showDescriptionDialog.value = true
                         }
                     },
                     enabled = !state.addingSkill && selectedSkillState.value != null && selectedSkillState.value?.skillId != null,
@@ -283,7 +346,41 @@ fun AddSkillScreen(
                     }
                 }
             }
+
+            if (showDescriptionDialog.value) {
+                val skill = selectedSkillState.value
+                if (skill != null) {
+                    DescriptionDialog(
+                        skillName = skill.skillName ?: "навык",
+                        description = descriptionState.value,
+                        onDescriptionChange = { descriptionState.value = it },
+                        onConfirm = {
+                            if (descriptionState.value.isBlank()) {
+                                viewModel.setSkillError("Введите описание")
+                                return@DescriptionDialog
+                            }
+                            viewModel.addSkill(
+                                skillId = skill.skillId!!,
+                                type = selectedTypeState.value,
+                                proficiencyLevel = proficiencyState.value,
+                                description = descriptionState.value,
+                                onSuccess = {
+                                    Log.d("Bartery-AddSkillScreen", "onSuccess callback invoked")
+                                    descriptionState.value = ""
+                                    showDescriptionDialog.value = false
+                                    onSkillAdded()
+                                }
+                            )
+                        },
+                        onDismiss = {
+                            descriptionState.value = ""
+                            showDescriptionDialog.value = false
+                            viewModel.setSkillError(null)
+                        },
+                        submitting = state.addingSkill
+                    )
                 }
+            }
         }
     }
 }

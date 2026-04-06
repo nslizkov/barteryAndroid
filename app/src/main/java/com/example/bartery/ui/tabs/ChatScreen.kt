@@ -26,9 +26,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.model.ConversationDto
 import com.example.bartery.data.profile.model.MessageDto
@@ -160,37 +163,31 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Back button
-                        Row(
-                            modifier = Modifier.clickable {
-                                Log.d(TAG, "Back button clicked")
-                                navController?.popBackStack()
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Назад",
-                                modifier = Modifier.size(16.dp),
-                                tint = BarteryTextMuted,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Назад",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    color = BarteryTextMuted,
-                                ),
-                            )
-                        }
+                        // Back button (icon only, larger)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Назад",
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clickable {
+                                    Log.d(TAG, "Back button clicked")
+                                    navController?.popBackStack()
+                                },
+                            tint = BarteryTextMuted,
+                        )
 
-                        // User info in header
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // User info in header (clickable to profile)
                         state.otherUser?.let { user ->
                             Log.d(LIFE_CYCLE_TAG, "Rendering header for otherUser: id=${user.id}, username=${user.username}")
                             Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        navController?.navigate("user_profile/${user.id}")
+                                    },
+                                horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val initials = user.fullName?.split(" ")?.let { parts ->
@@ -209,11 +206,71 @@ fun ChatScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (!user.avatarUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = user.avatarUrl,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                        )
+                                        val resolvedUrl = AppGraph.resolveImageUrl(user.avatarUrl)
+                                        Log.d(TAG, "ChatScreen: Loading chat header avatar - raw=${user.avatarUrl}, resolved=$resolvedUrl, username=${user.username}")
+                                        if (resolvedUrl != null) {
+                                            val initials = user.fullName?.split(" ")?.let { parts ->
+                                                when {
+                                                    parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                                    user.fullName.isNotEmpty() -> user.fullName.take(2).uppercase()
+                                                    else -> user.username.take(2).uppercase()
+                                                }
+                                            } ?: user.username.take(2).uppercase()
+                                            SubcomposeAsyncImage(
+                                                model = resolvedUrl,
+                                                contentDescription = "Avatar of ${user.username}",
+                                                modifier = Modifier.fillMaxSize(),
+                                                imageLoader = AppGraph.imageLoader,
+                                                loading = {
+                                                    Box(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = initials,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color.White,
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                                error = {
+                                                    Box(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = initials,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color.White,
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        } else {
+                                            Log.e(TAG, "ChatScreen: resolvedUrl is null for avatarUrl=${user.avatarUrl}, showing initials")
+                                            // Show initials as fallback
+                                            val initials = user.fullName?.split(" ")?.let { parts ->
+                                                when {
+                                                    parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                                                    user.fullName.isNotEmpty() -> user.fullName.take(2).uppercase()
+                                                    else -> user.username.take(2).uppercase()
+                                                }
+                                            } ?: user.username.take(2).uppercase()
+                                            Text(
+                                                text = initials,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                ),
+                                            )
+                                        }
                                     } else {
                                         Text(
                                             text = initials,
@@ -228,7 +285,7 @@ fun ChatScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = user.fullName ?: user.username,
+                                        text = user.fullName?.takeIf { it.isNotBlank() } ?: user.username,
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontSize = 14.sp,
                                             lineHeight = 20.sp,
@@ -237,7 +294,8 @@ fun ChatScreen(
                                         color = BarteryTextPrimary,
                                         maxLines = 1,
                                     )
-                                    user.fullName?.let { fullName ->
+                                    // Show username as @handle only if displayName is different from username
+                                    if (user.fullName?.takeIf { it.isNotBlank() } != null) {
                                         Text(
                                             text = "@${user.username}",
                                             style = MaterialTheme.typography.bodySmall.copy(
@@ -252,7 +310,20 @@ fun ChatScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(48.dp)) // Balance the layout
+                        // Video call button
+                        IconButton(
+                            onClick = {
+                                // TODO: Implement video call logic
+                                Log.d(TAG, "Video call button clicked for userId=${state.otherUser?.id}")
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Videocam,
+                                contentDescription = "Видеозвонок",
+                                modifier = Modifier.size(28.dp),
+                                tint = BarteryGreen,
+                            )
+                        }
                     }
                 }
             }
@@ -337,7 +408,7 @@ fun ChatScreen(
                             onValueChange = viewModel::onMessageTextChange,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(56.dp)
                                 .focusRequester(focusRequester),
                             placeholder = {
                                 Text(
