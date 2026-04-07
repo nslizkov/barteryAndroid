@@ -2,4 +2,6 @@
 <resources>
 
     <style name="Theme.Bartery" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="JitsiMeetActivityStyle" parent="Theme.AppCompat.Light.NoActionBar"/>
 </resources>

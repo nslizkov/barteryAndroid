@@ -8,6 +8,7 @@ import com.example.bartery.core.network.AuthInterceptor
 import com.example.bartery.data.auth.AuthRepository
 import com.example.bartery.data.auth.api.AuthApi
 import com.example.bartery.data.profile.ProfileRepository
+import com.example.bartery.data.profile.api.CallApi
 import com.example.bartery.data.profile.api.ProfileApi
 import com.example.bartery.data.push.api.PushTokenApi
 import com.squareup.moshi.Moshi
@@ -94,10 +95,11 @@ object AppGraph {
 
     private val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     private val profileApi: ProfileApi by lazy { retrofit.create(ProfileApi::class.java) }
+    private val callApi: CallApi by lazy { retrofit.create(CallApi::class.java) }
     val pushTokenApi: PushTokenApi by lazy { retrofit.create(PushTokenApi::class.java) }
 
     val authRepository: AuthRepository by lazy { AuthRepository(authApi, moshi, tokenStore) }
-    val profileRepository: ProfileRepository by lazy { ProfileRepository(profileApi, moshi, appContext) }
+    val profileRepository: ProfileRepository by lazy { ProfileRepository(profileApi, callApi, moshi, appContext) }
 
     // Base URL for resolving relative image paths
     val apiBaseUrl: String by lazy { BuildConfig.API_BASE_URL.trimEnd('/') + "/" }

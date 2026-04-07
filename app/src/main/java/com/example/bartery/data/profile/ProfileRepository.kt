@@ -5,10 +5,12 @@ import android.net.Uri
 import android.util.Log
 import com.example.bartery.core.network.NetworkResult
 import com.example.bartery.core.network.safeApiCall
+import com.example.bartery.data.profile.api.CallApi
 import com.example.bartery.data.profile.api.ProfileApi
 import com.example.bartery.data.profile.model.AddSkillRequest
 import com.example.bartery.data.profile.model.AddSkillResponse
 import com.example.bartery.data.profile.model.AvatarUploadResponse
+import com.example.bartery.data.profile.model.CallActionResponse
 import com.example.bartery.data.profile.model.CompletedCallsCountResponse
 import com.example.bartery.data.profile.model.ConversationsResponse
 import com.example.bartery.data.profile.model.CreateCallRequest
@@ -25,6 +27,9 @@ import com.example.bartery.data.profile.model.SkillDto
 import com.example.bartery.data.profile.model.SkillsResponse
 import com.example.bartery.data.profile.model.UpdateCallRequest
 import com.example.bartery.data.profile.model.UpdateProfileRequest
+import com.example.bartery.data.profile.model.StartCallRequest
+import com.example.bartery.data.profile.model.StartCallResponse
+import com.example.bartery.data.profile.model.CallDto
 import com.example.bartery.data.profile.model.UserProfileResponse
 import com.example.bartery.data.profile.model.UserSkillCatalogDto
 import com.example.bartery.data.profile.model.VideoCallDto
@@ -39,6 +44,7 @@ import java.io.FileOutputStream
 
 class ProfileRepository(
     private val api: ProfileApi,
+    private val callApi: CallApi,
     private val moshi: Moshi,
     private val context: Context,
 ) {
@@ -244,6 +250,28 @@ class ProfileRepository(
             is NetworkResult.Success -> NetworkResult.Success(result.value.review)
             is NetworkResult.Error -> result
         }
+    }
+
+    // Video call operations
+    suspend fun startCall(calleeId: Long): NetworkResult<StartCallResponse> {
+        val body = StartCallRequest(calleeId = calleeId)
+        return safeApiCall(moshi) { callApi.startCall(body) }
+    }
+
+    suspend fun joinCall(callId: Long): NetworkResult<CallActionResponse> {
+        return safeApiCall(moshi) { callApi.joinCall(callId) }
+    }
+
+    suspend fun declineCall(callId: Long): NetworkResult<CallActionResponse> {
+        return safeApiCall(moshi) { callApi.cancelCall(callId) }
+    }
+
+    suspend fun cancelCall(callId: Long): NetworkResult<CallActionResponse> {
+        return safeApiCall(moshi) { callApi.cancelCall(callId) }
+    }
+
+    suspend fun endCall(callId: Long): NetworkResult<CallActionResponse> {
+        return safeApiCall(moshi) { callApi.endCall(callId) }
     }
 }
 

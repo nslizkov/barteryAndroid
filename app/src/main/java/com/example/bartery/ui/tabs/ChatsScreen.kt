@@ -1,5 +1,9 @@
 package com.example.bartery.ui.tabs
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,19 +33,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
+import com.example.bartery.core.fcm.ACTION_NEW_MESSAGE
 import com.example.bartery.data.profile.ProfileRepository
 import com.example.bartery.data.profile.model.ConversationDto
 import com.example.bartery.navigation.MainRoute
@@ -74,10 +83,29 @@ fun ChatsScreen(
         Log.d(NAV_TAG, "ChatsScreen LaunchedEffect(Unit) - loading conversations")
         viewModel.loadConversations()
     }
-    
+
+    // Listen for new message broadcasts to refresh conversations
+    val context = LocalContext.current
+    val currentViewModel by rememberUpdatedState(viewModel)
+    val messageReceiver = remember {
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ACTION_NEW_MESSAGE) {
+                    Log.d(TAG, "Received new message broadcast, refreshing conversations")
+                    currentViewModel.refreshConversationsOnNewMessage()
+                }
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         Log.d(NAV_TAG, "ChatsScreen entered composition")
+        val localBroadcastManager = LocalBroadcastManager.getInstance(context)
+        localBroadcastManager.registerReceiver(messageReceiver, IntentFilter(ACTION_NEW_MESSAGE))
+        Log.d(TAG, "Registered broadcast receiver for new messages")
         onDispose {
+            localBroadcastManager.unregisterReceiver(messageReceiver)
+            Log.d(TAG, "Unregistered broadcast receiver")
             Log.d(NAV_TAG, "ChatsScreen left composition")
         }
     }

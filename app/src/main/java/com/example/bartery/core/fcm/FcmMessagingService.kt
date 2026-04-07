@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.example.bartery.MainActivity
 import com.example.bartery.R
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -16,6 +17,23 @@ private const val TAG = "Bartery-FcmService"
 private const val CHANNEL_ID = "bartery_default_channel"
 private const val CHANNEL_NAME = "Bartery Notifications"
 private const val CHANNEL_DESCRIPTION = "Default notification channel for Bartery app"
+
+// Broadcast action constants
+const val ACTION_NEW_MESSAGE = "com.example.bartery.NEW_MESSAGE"
+const val ACTION_NEW_CALL = "com.example.bartery.NEW_CALL"
+const val ACTION_INCOMING_CALL = "com.example.bartery.INCOMING_CALL"
+const val ACTION_CALL_ACCEPTED = "com.example.bartery.CALL_ACCEPTED"
+const val ACTION_CALL_ENDED = "com.example.bartery.CALL_ENDED"
+const val ACTION_CALL_CANCELLED = "com.example.bartery.CALL_CANCELLED"
+const val ACTION_CALL_DECLINED = "com.example.bartery.CALL_DECLINED"
+const val ACTION_NEW_REVIEW = "com.example.bartery.NEW_REVIEW"
+const val EXTRA_SENDER_NAME = "sender_name"
+const val EXTRA_CALLER_NAME = "caller_name"
+const val EXTRA_CALL_ID = "call_id"
+const val EXTRA_ROOM_NAME = "room_name"
+const val EXTRA_CALLER_ID = "caller_id"
+const val EXTRA_REVIEWER_NAME = "reviewer_name"
+const val EXTRA_RATING = "rating"
 
 class FcmMessagingService : FirebaseMessagingService() {
 
@@ -37,7 +55,7 @@ class FcmMessagingService : FirebaseMessagingService() {
         // Check if message contains a data payload
         if (message.data.isNotEmpty()) {
             Log.d(TAG, "Message data payload: ${message.data}")
-            // Handle data payload if needed
+            handleDataPayload(message.data)
         }
 
         // Check if message contains a notification payload
@@ -47,6 +65,77 @@ class FcmMessagingService : FirebaseMessagingService() {
             Log.d(TAG, "Notification: title=$title, body=$body")
             showNotification(title, body)
         }
+    }
+
+    private fun handleDataPayload(data: Map<String, String>) {
+        val type = data["type"]
+        Log.d(TAG, "Handling push notification of type: $type")
+
+        when (type) {
+            "message" -> {
+                Log.d(TAG, "New message notification from: ${data["sender_name"]}")
+                sendBroadcast(ACTION_NEW_MESSAGE, data)
+                // Refresh chats when app is in foreground
+                sendLocalBroadcast(ACTION_NEW_MESSAGE, data)
+            }
+            "incoming_call" -> {
+                Log.d(TAG, "Incoming call notification from: ${data["caller_name"]}, room: ${data["room_name"]}")
+                sendBroadcast(ACTION_INCOMING_CALL, data)
+                sendLocalBroadcast(ACTION_INCOMING_CALL, data)
+            }
+            "call_accepted" -> {
+                Log.d(TAG, "Call accepted notification, room: ${data["room_name"]}")
+                sendBroadcast(ACTION_CALL_ACCEPTED, data)
+                sendLocalBroadcast(ACTION_CALL_ACCEPTED, data)
+            }
+            "call_ended" -> {
+                Log.d(TAG, "Call ended notification")
+                sendBroadcast(ACTION_CALL_ENDED, data)
+                sendLocalBroadcast(ACTION_CALL_ENDED, data)
+            }
+            "call_cancelled" -> {
+                Log.d(TAG, "Call cancelled notification")
+                sendBroadcast(ACTION_CALL_CANCELLED, data)
+                sendLocalBroadcast(ACTION_CALL_CANCELLED, data)
+            }
+            "call_declined" -> {
+                Log.d(TAG, "Call declined notification")
+                sendBroadcast(ACTION_CALL_DECLINED, data)
+                sendLocalBroadcast(ACTION_CALL_DECLINED, data)
+            }
+            "call" -> {
+                Log.d(TAG, "Incoming call notification from: ${data["caller_name"]}")
+                sendBroadcast(ACTION_NEW_CALL, data)
+                sendLocalBroadcast(ACTION_NEW_CALL, data)
+            }
+            "review" -> {
+                Log.d(TAG, "New review notification from: ${data["reviewer_name"]}")
+                sendBroadcast(ACTION_NEW_REVIEW, data)
+                sendLocalBroadcast(ACTION_NEW_REVIEW, data)
+            }
+            else -> {
+                Log.d(TAG, "Unknown notification type: $type")
+            }
+        }
+    }
+
+    private fun sendBroadcast(action: String, data: Map<String, String>) {
+        val intent = Intent(action).apply {
+            setPackage(packageName)
+            data.forEach { (key, value) ->
+                putExtra(key, value)
+            }
+        }
+        sendBroadcast(intent)
+    }
+
+    private fun sendLocalBroadcast(action: String, data: Map<String, String>) {
+        val intent = Intent(action).apply {
+            data.forEach { (key, value) ->
+                putExtra(key, value)
+            }
+        }
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
     }
 
     private fun showNotification(title: String, message: String) {

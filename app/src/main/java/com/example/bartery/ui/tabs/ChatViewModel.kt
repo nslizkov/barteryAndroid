@@ -212,4 +212,27 @@ class ChatViewModel(
     fun clearError() {
         _state.value = _state.value.copy(error = null, hasAuthError = false)
     }
+
+    /**
+     * Refresh conversations when a push notification about a new message is received.
+     * This updates the conversations list to show the latest message.
+     */
+    fun refreshConversationsOnNewMessage() {
+        Log.d(TAG, "refreshConversationsOnNewMessage() called - refreshing conversations due to new message notification")
+        loadConversations()
+    }
+
+    /**
+     * Refresh messages for the currently selected user when a push notification is received.
+     * This reloads the messages to include the newly received message.
+     */
+    fun refreshMessagesOnNewMessage() {
+        val currentOtherUser = _state.value.otherUser
+        if (currentOtherUser != null) {
+            Log.d(TAG, "refreshMessagesOnNewMessage() called - refreshing messages for user ${currentOtherUser.id}")
+            loadMessages(currentOtherUser.id)
+        } else {
+            Log.d(TAG, "refreshMessagesOnNewMessage() called - no user selected, skipping messages refresh")
+        }
+    }
 }

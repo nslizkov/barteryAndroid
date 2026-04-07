@@ -1,5 +1,9 @@
 package com.example.bartery.ui.tabs
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -50,16 +55,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
+import com.example.bartery.core.fcm.ACTION_NEW_MESSAGE
 import com.example.bartery.data.profile.model.ConversationDto
 import com.example.bartery.data.profile.model.MessageDto
 import com.example.bartery.navigation.MainRoute
@@ -118,9 +126,28 @@ fun ChatScreen(
     }
     
     // Log when ChatScreen enters composition
+    // Listen for new message broadcasts to refresh messages
+    val context = LocalContext.current
+    val currentViewModel by rememberUpdatedState(viewModel)
+    val messageReceiver = remember {
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ACTION_NEW_MESSAGE) {
+                    Log.d(TAG, "Received new message broadcast in ChatScreen, refreshing messages")
+                    currentViewModel.refreshMessagesOnNewMessage()
+                }
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         Log.d(LIFE_CYCLE_TAG, "ChatScreen entered composition: userId=$userId")
+        val localBroadcastManager = LocalBroadcastManager.getInstance(context)
+        localBroadcastManager.registerReceiver(messageReceiver, IntentFilter(ACTION_NEW_MESSAGE))
+        Log.d(TAG, "Registered broadcast receiver for new messages in ChatScreen")
         onDispose {
+            localBroadcastManager.unregisterReceiver(messageReceiver)
+            Log.d(TAG, "Unregistered broadcast receiver in ChatScreen")
             Log.d(LIFE_CYCLE_TAG, "ChatScreen left composition: userId=$userId")
         }
     }
@@ -313,8 +340,13 @@ fun ChatScreen(
                         // Video call button
                         IconButton(
                             onClick = {
-                                // TODO: Implement video call logic
-                                Log.d(TAG, "Video call button clicked for userId=${state.otherUser?.id}")
+                                val calleeId = state.otherUser?.id
+                                val calleeName = state.otherUser?.fullName?.takeIf { it.isNotBlank() }
+                                    ?: state.otherUser?.username
+                                if (calleeId != null && calleeName != null) {
+                                    Log.d(TAG, "Video call button clicked for userId=$calleeId, name=$calleeName")
+                                    navController?.navigate("video_call/$calleeId/$calleeName")
+                                }
                             }
                         ) {
                             Icon(
