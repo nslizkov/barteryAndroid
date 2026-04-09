@@ -11,13 +11,15 @@ data class PushTokenRequest(
 
 data class PushTokenResponse(
     @param:Json(name = "id")
-    val id: Int,
+    val id: Int? = null,
     @param:Json(name = "user_id")
-    val userId: Int,
+    val userId: Int? = null,
     @param:Json(name = "push_token")
-    val pushToken: String,
+    val pushToken: String? = null,
     @param:Json(name = "platform")
-    val platform: String,
+    val platform: String? = null,
     @param:Json(name = "created_at")
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    @param:Json(name = "message")
+    val message: String? = null
 )

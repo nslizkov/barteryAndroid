@@ -180,3 +180,22 @@ data class CreateReviewResponse(
     @Json(name = "review") val review: ReviewDto,
 )
 
+// Badge DTOs
+data class BadgeDto(
+    @Json(name = "id") val id: Long,
+    @Json(name = "name") val name: String,
+    @Json(name = "description") val description: String?,
+    @Json(name = "image_url") val imageUrl: String? = null,
+    @Json(name = "criteria") val criteria: String? = null,
+    @Json(name = "awarded_at") val awardedAt: String? = null,
+    @Json(name = "level") val level: Int? = null,
+)
+
+data class BadgesResponse(
+    @Json(name = "badges") val badges: List<BadgeDto> = emptyList(),
+)
+
+data class UserBadgesResponse(
+    @Json(name = "badges") val badges: List<BadgeDto> = emptyList(),
+)
+

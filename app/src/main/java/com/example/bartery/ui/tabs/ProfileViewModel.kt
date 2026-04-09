@@ -11,8 +11,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.bartery.core.network.NetworkResult
 import com.example.bartery.data.auth.AuthRepository
 import com.example.bartery.data.profile.ProfileRepository
+import com.example.bartery.data.profile.model.BadgeDto
 import com.example.bartery.data.profile.model.DeleteSkillResponse
 import com.example.bartery.data.profile.model.ReviewDto
+import com.example.bartery.data.profile.model.UserBadgesResponse
 import com.example.bartery.data.profile.model.UserProfileDto
 import com.example.bartery.data.profile.model.UserProfileResponse
 import com.example.bartery.data.profile.model.UserSkillDto
@@ -43,6 +45,7 @@ class ProfileViewModel(
         val reviewTotal: Int? = null,
         val exchangeCount: Int? = null,
         val videoCalls: List<VideoCallDto> = emptyList(),
+        val badges: List<BadgeDto> = emptyList(),
         val selectedTab: ProfileTab = ProfileTab.Skills,
         val showEditDialog: Boolean = false,
         val showAddSkillDialog: Boolean = false,
@@ -355,10 +358,12 @@ class ProfileViewModel(
                     val reviewsResult = async { repository.getReviews(user.id) }
                     val completedCallsCountResult = async { repository.getCompletedCallsCount(user.id) }
                     val videoCallsResult = async { repository.getVideoCalls() }
+                    val badgesResult = async { repository.getUserBadges(user.id) }
                     
                     val reviewsData = reviewsResult.await()
                     val completedCallsCountData = completedCallsCountResult.await()
                     val videoCallsData = videoCallsResult.await()
+                    val badgesData = badgesResult.await()
                     
                     val (reviews, avg, total) = when (reviewsData) {
                         is NetworkResult.Success -> {
@@ -397,6 +402,17 @@ class ProfileViewModel(
                         }
                     }
                     
+                    val badges = when (badgesData) {
+                        is NetworkResult.Success -> {
+                            Log.d(TAG, "Badges loaded: ${badgesData.value.badges.size} items")
+                            badgesData.value.badges
+                        }
+                        is NetworkResult.Error -> {
+                            Log.e(TAG, "Badges load failed: ${badgesData.message}")
+                            emptyList()
+                        }
+                    }
+                    
                     Log.d(TAG, "Updating state with profile data")
                     state = state.copy(
                         loading = false,
@@ -406,6 +422,7 @@ class ProfileViewModel(
                         reviewTotal = total,
                         exchangeCount = completedCallsCount,
                         videoCalls = videoCalls,
+                        badges = badges,
                         error = null,
                     )
                 }
@@ -431,10 +448,12 @@ class ProfileViewModel(
                     val reviewsResult = async { repository.getReviews(userId) }
                     val completedCallsCountResult = async { repository.getCompletedCallsCount(userId) }
                     val videoCallsResult = async { repository.getVideoCalls() }
+                    val badgesResult = async { repository.getUserBadges(userId) }
                     
                     val reviewsData = reviewsResult.await()
                     val completedCallsCountData = completedCallsCountResult.await()
                     val videoCallsData = videoCallsResult.await()
+                    val badgesData = badgesResult.await()
                     
                     Log.d(TAG, "Video calls API response type: ${videoCallsData::class.simpleName}")
                     when (videoCallsData) {
@@ -473,6 +492,17 @@ class ProfileViewModel(
                         }
                     }
                     
+                    val badges = when (badgesData) {
+                        is NetworkResult.Success -> {
+                            Log.d(TAG, "Badges loaded: ${badgesData.value.badges.size} items")
+                            badgesData.value.badges
+                        }
+                        is NetworkResult.Error -> {
+                            Log.e(TAG, "Badges load failed: ${badgesData.message}")
+                            emptyList()
+                        }
+                    }
+                    
                     state = state.copy(
                         loading = false,
                         profile = user,
@@ -481,6 +511,7 @@ class ProfileViewModel(
                         reviewTotal = total,
                         exchangeCount = completedCallsCount,
                         videoCalls = videoCalls,
+                        badges = badges,
                         error = when (reviewsData) {
                             is NetworkResult.Error -> "Ошибка загрузки отзывов: ${reviewsData.message}"
                             else -> null
@@ -519,6 +550,11 @@ internal fun exchangesCount(user: UserProfileDto): Int? {
     return if (teach == null && learn == null) null else (teach ?: 0) + (learn ?: 0)
 }
 
-internal fun mySkills(user: UserProfileDto): List<UserSkillDto> =
-    user.skills.filter { it.type.equals("teach", true) || it.type.equals("learn", true) }
+internal fun mySkills(user: UserProfileDto): List<UserSkillDto> {
+    val filtered = user.skills.filter { it.type.equals("teach", true) || it.type.equals("learn", true) }
+    // Group by skill name and take the one with maximum proficiency level
+    return filtered
+        .sortedByDescending { it.proficiencyLevel ?: 0 }
+        .distinctBy { it.skillName?.lowercase() ?: it.skillId }
+}
 

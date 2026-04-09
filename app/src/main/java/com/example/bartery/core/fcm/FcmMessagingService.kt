@@ -13,7 +13,7 @@ import com.example.bartery.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
-private const val TAG = "Bartery-FcmService"
+private const val TAG = "Bartery-FCM"
 private const val CHANNEL_ID = "bartery_default_channel"
 private const val CHANNEL_NAME = "Bartery Notifications"
 private const val CHANNEL_DESCRIPTION = "Default notification channel for Bartery app"
@@ -39,82 +39,112 @@ class FcmMessagingService : FirebaseMessagingService() {
 
     override fun onCreate() {
         super.onCreate()
+        Log.d(TAG, "FcmMessagingService created")
         createNotificationChannel()
     }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.d(TAG, "New FCM token generated: $token")
+        Log.d(TAG, "=== New FCM token generated ===")
+        Log.d(TAG, "Token: $token")
         FcmTokenManager.sendTokenToServer(this, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        Log.d(TAG, "Message received from: ${message.from}")
+        Log.d(TAG, "=== Push message received ===")
+        Log.d(TAG, "From: ${message.from}")
+        Log.d(TAG, "Message ID: ${message.messageId}")
+        Log.d(TAG, "Sent time: ${message.sentTime}")
+        Log.d(TAG, "TTL: ${message.ttl}")
 
         // Check if message contains a data payload
         if (message.data.isNotEmpty()) {
-            Log.d(TAG, "Message data payload: ${message.data}")
+            Log.d(TAG, "Data payload (${message.data.size} fields): ${message.data}")
             handleDataPayload(message.data)
+        } else {
+            Log.d(TAG, "No data payload in message")
         }
 
         // Check if message contains a notification payload
         message.notification?.let { notification ->
             val title = notification.title ?: getString(R.string.app_name)
             val body = notification.body ?: ""
-            Log.d(TAG, "Notification: title=$title, body=$body")
+            Log.d(TAG, "Notification payload: title='$title', body='$body'")
             showNotification(title, body)
+        } ?: run {
+            Log.d(TAG, "No notification payload in message")
         }
     }
 
     private fun handleDataPayload(data: Map<String, String>) {
         val type = data["type"]
-        Log.d(TAG, "Handling push notification of type: $type")
+        Log.d(TAG, "=== Handling data payload ===")
+        Log.d(TAG, "Type: $type")
+        Log.d(TAG, "All data: $data")
 
         when (type) {
             "message" -> {
-                Log.d(TAG, "New message notification from: ${data["sender_name"]}")
+                Log.d(TAG, "→ Message notification")
+                Log.d(TAG, "  Sender: ${data["sender_name"]}")
+                Log.d(TAG, "  Sender ID: ${data["sender_id"]}")
                 sendBroadcast(ACTION_NEW_MESSAGE, data)
                 // Refresh chats when app is in foreground
                 sendLocalBroadcast(ACTION_NEW_MESSAGE, data)
             }
             "incoming_call" -> {
-                Log.d(TAG, "Incoming call notification from: ${data["caller_name"]}, room: ${data["room_name"]}")
+                Log.d(TAG, "→ Incoming call notification")
+                Log.d(TAG, "  Caller: ${data["caller_name"]}")
+                Log.d(TAG, "  Caller ID: ${data["caller_id"]}")
+                Log.d(TAG, "  Room: ${data["room_name"]}")
+                Log.d(TAG, "  Call ID: ${data["call_id"]}")
                 sendBroadcast(ACTION_INCOMING_CALL, data)
                 sendLocalBroadcast(ACTION_INCOMING_CALL, data)
             }
             "call_accepted" -> {
-                Log.d(TAG, "Call accepted notification, room: ${data["room_name"]}")
+                Log.d(TAG, "→ Call accepted notification")
+                Log.d(TAG, "  Callee: ${data["callee_name"]}")
+                Log.d(TAG, "  Room: ${data["room_name"]}")
                 sendBroadcast(ACTION_CALL_ACCEPTED, data)
                 sendLocalBroadcast(ACTION_CALL_ACCEPTED, data)
             }
             "call_ended" -> {
-                Log.d(TAG, "Call ended notification")
+                Log.d(TAG, "→ Call ended notification")
+                Log.d(TAG, "  Ended by: ${data["ended_by_name"]}")
+                Log.d(TAG, "  Duration: ${data["duration"]} sec")
                 sendBroadcast(ACTION_CALL_ENDED, data)
                 sendLocalBroadcast(ACTION_CALL_ENDED, data)
             }
             "call_cancelled" -> {
-                Log.d(TAG, "Call cancelled notification")
+                Log.d(TAG, "→ Call cancelled notification")
+                Log.d(TAG, "  Cancelled by: ${data["caller_name"]}")
+                Log.d(TAG, "  Call ID: ${data["call_id"]}")
                 sendBroadcast(ACTION_CALL_CANCELLED, data)
                 sendLocalBroadcast(ACTION_CALL_CANCELLED, data)
             }
             "call_declined" -> {
-                Log.d(TAG, "Call declined notification")
+                Log.d(TAG, "→ Call declined notification")
+                Log.d(TAG, "  Declined by: ${data["callee_name"]}")
+                Log.d(TAG, "  Call ID: ${data["call_id"]}")
                 sendBroadcast(ACTION_CALL_DECLINED, data)
                 sendLocalBroadcast(ACTION_CALL_DECLINED, data)
             }
             "call" -> {
-                Log.d(TAG, "Incoming call notification from: ${data["caller_name"]}")
+                Log.d(TAG, "→ Generic call notification")
+                Log.d(TAG, "  Caller: ${data["caller_name"]}")
                 sendBroadcast(ACTION_NEW_CALL, data)
                 sendLocalBroadcast(ACTION_NEW_CALL, data)
             }
             "review" -> {
-                Log.d(TAG, "New review notification from: ${data["reviewer_name"]}")
+                Log.d(TAG, "→ New review notification")
+                Log.d(TAG, "  Reviewer: ${data["reviewer_name"]}")
+                Log.d(TAG, "  Rating: ${data["rating"]}")
                 sendBroadcast(ACTION_NEW_REVIEW, data)
                 sendLocalBroadcast(ACTION_NEW_REVIEW, data)
             }
             else -> {
-                Log.d(TAG, "Unknown notification type: $type")
+                Log.w(TAG, "Unknown notification type: $type")
+                Log.w(TAG, "Full data: $data")
             }
         }
     }

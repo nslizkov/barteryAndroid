@@ -41,7 +41,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarRate
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,6 +83,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ErrorResult
 import com.example.bartery.AppGraph
 import com.example.bartery.R
+import com.example.bartery.data.profile.model.BadgeDto
 import com.example.bartery.data.profile.model.ReviewDto
 import com.example.bartery.data.profile.model.UserProfileDto
 import com.example.bartery.data.profile.model.UserSkillDto
@@ -105,6 +106,7 @@ import java.time.Period
 import java.time.Duration
 import java.time.ZoneId
 import androidx.compose.ui.input.pointer.pointerInput
+
 
 private const val TAG = "Bartery-ProfileScreen"
 
@@ -273,11 +275,17 @@ fun ProfileScreen(
                 },
             )
 
+            BadgesSection(
+                badges = state.badges,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
             ProfileStatsGrid(
                 profile = profile,
                 avgRating = state.averageRating,
                 exchangeCount = state.exchangeCount,
                 isOwnProfile = state.isOwnProfile,
+                modifier = Modifier.padding(horizontal = 12.dp)
             )
 
             if (state.isOwnProfile) {
@@ -584,6 +592,7 @@ private fun ProfileStatsGrid(
     avgRating: Double?,
     exchangeCount: Int?,
     isOwnProfile: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val timeOnPlatform = timeOnPlatform(profile.createdAt)
     val skillsCount = mySkills(profile).size
@@ -599,7 +608,10 @@ private fun ProfileStatsGrid(
         Triple("На платформе", timeOnPlatform ?: "—", R.drawable.ic_stat_time),
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             cards.take(2).forEach { (label, value, iconRes) ->
                 StatCard(modifier = Modifier.weight(1f), label = label, value = value, iconRes = iconRes)
@@ -820,19 +832,24 @@ private fun SkillItemCard(
             }
             Row(
                 modifier = Modifier.align(Alignment.BottomEnd),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                val proficiency = skill.proficiencyLevel ?: 0
+                val level = skill.proficiencyLevel ?: 0
+                val filledTint = when (level) {
+                    1 -> Color(0xFF8A8A8A)  // Обычное
+                    2 -> Color(0xFF34C759)  // Редкое
+                    3 -> Color(0xFF0088FF)  // Уникальное
+                    4 -> Color(0xFF6155F5)  // Мифическое
+                    5 -> Color(0xFFFF8D28)  // Легендарное
+                    else -> Color(0xFF8A8A8A)
+                }
                 repeat(5) { index ->
-                    Text(
-                        text = "★",
-                        color = if (index < proficiency) {
-                            Color(0xFFFFC107)
-                        } else {
-                            Color(0xFFE0E0E0)
-                        },
-                        fontSize = 16.sp,
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = if (index < level) filledTint else Color(0xFFE0E0E0),
                     )
                 }
             }
@@ -935,26 +952,27 @@ private fun SkillItem(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            // Stars in bottom-right corner
+            // Proficiency level indicator (stars)
             Row(
                 modifier = Modifier.align(Alignment.BottomEnd),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                val proficiency = skill.proficiencyLevel ?: 0
+                val level = skill.proficiencyLevel ?: 0
+                val filledTint = when (level) {
+                    1 -> Color(0xFF8A8A8A)  // Обычное
+                    2 -> Color(0xFF34C759)  // Редкое
+                    3 -> Color(0xFF0088FF)  // Уникальное
+                    4 -> Color(0xFF6155F5)  // Мифическое
+                    5 -> Color(0xFFFF8D28)  // Легендарное
+                    else -> Color(0xFF8A8A8A)
+                }
                 repeat(5) { index ->
-                    Text(
-                        text = "★",
-                        color = if (index < proficiency) {
-                            androidx.compose.ui.graphics.Color(0xFFFFC107)
-                        } else {
-                            androidx.compose.ui.graphics.Color(0xFFE0E0E0)
-                        },
-                        fontSize = if (index < proficiency) {
-                            androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
-                        } else {
-                            androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
-                        }
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = if (index < level) filledTint else Color(0xFFE0E0E0),
                     )
                 }
             }
@@ -1162,6 +1180,158 @@ private fun SkillsChips(skills: List<String>) {
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeItem(
+    badge: BadgeDto,
+    level: Int,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = when (level) {
+        1 -> Color(0xFFF2F2F2)  // Обычное
+        2 -> Color(0xFFE4F3EA)  // Редкое
+        3 -> Color(0xFFE7EDFF)  // Уникальное
+        4 -> Color(0xFFE5E3FF)  // Мифическое
+        5 -> Color(0xFFFFF5E7)  // Легендарное
+        else -> Color(0xFFF2F2F2)
+    }
+    
+    val borderColor = when (level) {
+        1 -> Color(0xFF8A8A8A)
+        2 -> Color(0xFF34C759)
+        3 -> Color(0xFF0088FF)
+        4 -> Color(0xFF6155F5)
+        5 -> Color(0xFFFF8D28)
+        else -> Color(0xFF8A8A8A)
+    }
+    
+    Surface(
+        modifier = modifier
+            .width(111.33.dp)
+            .height(96.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = bgColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Badge image
+            if (!badge.imageUrl.isNullOrBlank()) {
+                val resolvedUrl = AppGraph.resolveImageUrl(badge.imageUrl)
+                if (resolvedUrl != null) {
+                    SubcomposeAsyncImage(
+                        model = resolvedUrl,
+                        contentDescription = badge.name,
+                        modifier = Modifier.size(20.dp),
+                        imageLoader = AppGraph.imageLoader,
+                        loading = {
+                            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = borderColor,
+                                )
+                            }
+                        },
+                        error = {
+                            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "?",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = borderColor,
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    // Fallback icon when URL is invalid
+                    Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "★",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = borderColor,
+                        )
+                    }
+                }
+            } else {
+                // Default icon when no image
+                Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "★",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = borderColor,
+                    )
+                }
+            }
+            
+            // Badge name
+            Text(
+                text = badge.name,
+                color = Color(0xFF020713),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BadgesSection(
+    badges: List<BadgeDto>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "Достижения:",
+            color = BarteryTextPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        
+        if (badges.isEmpty()) {
+            Text(
+                text = "Пока нет достижений",
+                color = BarteryTextMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            // Display badges in rows of 3 (each takes 1/3 of width)
+            badges.chunked(3).forEach { rowBadges ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowBadges.forEach { badge ->
+                        BadgeItem(
+                            badge = badge,
+                            level = badge.level ?: 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    // Fill empty spaces if less than 3 badges in row
+                    repeat(3 - rowBadges.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
