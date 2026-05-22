@@ -102,7 +102,7 @@ class SkillsCatalogViewModel(
                     Log.e(TAG, "loadUserSkills error: ${result.message} (code: ${result.httpCode})")
                     state = state.copy(
                         loading = false,
-                        error = result.message,
+                        error = "Ошибка загрузки навыков",
                     )
                 }
             }

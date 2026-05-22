@@ -56,6 +56,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.bartery.R
+import com.example.bartery.ui.components.NetworkError
+import com.example.bartery.ui.components.NetworkErrorCompact
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryGreen
@@ -237,10 +239,9 @@ fun AuthScreen(
                             }
 
                             if (!state.error.isNullOrBlank()) {
-                                Text(
-                                    text = state.error ?: "",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                NetworkErrorCompact(
+                                    message = state.error,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
 

@@ -53,6 +53,8 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.example.bartery.AppGraph
 import com.example.bartery.core.fcm.ACTION_CALL_ENDED
 import com.example.bartery.core.fcm.ACTION_CALL_CANCELLED
+import com.example.bartery.ui.components.NetworkError
+import com.example.bartery.ui.components.NetworkErrorCompact
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryGreen
 import com.example.bartery.ui.theme.BarteryTextMuted
@@ -166,21 +168,28 @@ fun IncomingCallScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Incoming call status text
-            Text(
-                text = when {
-                    state.isLoading -> "Обработка..."
-                    state.isIncomingCall && !state.isCallDeclined -> "Входящий видеозвонок"
-                    state.isCallDeclined -> "Звонок отклонён"
-                    state.isCallAccepted -> "Звонок принят!"
-                    state.error != null -> state.error!!
-                    else -> "Входящий видеозвонок"
-                },
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                ),
-                color = if (state.error != null) MaterialTheme.colorScheme.error else BarteryTextMuted,
-                textAlign = TextAlign.Center,
-            )
+            if (state.error != null) {
+                NetworkErrorCompact(
+                    message = state.error,
+                    onRetry = { viewModel.setupIncomingCall(callId, roomName, callerId, callerName) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    text = when {
+                        state.isLoading -> "Обработка..."
+                        state.isIncomingCall && !state.isCallDeclined -> "Входящий видеозвонок"
+                        state.isCallDeclined -> "Звонок отклонён"
+                        state.isCallAccepted -> "Звонок принят!"
+                        else -> "Входящий видеозвонок"
+                    },
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                    ),
+                    color = BarteryTextMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
             Spacer(modifier = Modifier.height(64.dp))
 

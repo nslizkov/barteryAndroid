@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,6 +92,7 @@ import com.example.bartery.data.profile.model.VideoCallDto
 import com.example.bartery.navigation.LocalRootNavController
 import com.example.bartery.navigation.MainRoute
 import com.example.bartery.navigation.RootRoute
+import com.example.bartery.ui.components.*
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -194,10 +196,10 @@ fun ProfileScreen(
 
         val profile = state.profile
         if (profile == null) {
-            Text(
-                text = state.error ?: "Не удалось загрузить профиль",
+            NetworkError(
+                message = state.error,
+                onRetry = { profileViewModel.refresh() },
                 modifier = Modifier.align(Alignment.Center),
-                color = MaterialTheme.colorScheme.error,
             )
             return@Box
         }
@@ -277,7 +279,11 @@ fun ProfileScreen(
 
             BadgesSection(
                 badges = state.badges,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                modifier = Modifier.padding(horizontal = 12.dp),
+                onBadgeClick = { badge ->
+                    Log.d("ProfileScreen", "Badge clicked: ${badge.name}, navigating to badges screen")
+                    navController?.navigate(MainRoute.Badges.route)
+                }
             )
 
             ProfileStatsGrid(
@@ -340,7 +346,11 @@ fun ProfileScreen(
             }
 
             state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                NetworkErrorCompact(
+                    message = it,
+                    onRetry = { profileViewModel.refresh() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -594,6 +604,7 @@ private fun ProfileStatsGrid(
     isOwnProfile: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    Log.d("Bartery-ProfileTime", profile.createdAt+"")
     val timeOnPlatform = timeOnPlatform(profile.createdAt)
     val skillsCount = mySkills(profile).size
     val exchanges = exchangeCount ?: 0
@@ -776,17 +787,19 @@ private fun SkillItemCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
+        border = BorderStroke(1.dp, BarteryBorder),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shadowElevation = 2.dp,
     ) {
         Box(modifier = Modifier.padding(16.dp)) {
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -799,6 +812,7 @@ private fun SkillItemCard(
                             fontSize = 16.sp,
                         ),
                     )
+
                     skill.categoryName?.let { categoryName ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -813,6 +827,7 @@ private fun SkillItemCard(
                         }
                     }
                 }
+
                 skill.description?.let { desc ->
                     if (desc.isNotBlank()) {
                         Text(
@@ -824,39 +839,27 @@ private fun SkillItemCard(
                         )
                     }
                 }
+
                 Text(
                     text = if (skill.type.equals("teach", true)) "Обучает" else "Изучает",
                     color = BarteryTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+
+            // ⭐ FIXED STARS
             Row(
                 modifier = Modifier.align(Alignment.BottomEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                val level = skill.proficiencyLevel ?: 0
-                val filledTint = when (level) {
-                    1 -> Color(0xFF8A8A8A)  // Обычное
-                    2 -> Color(0xFF34C759)  // Редкое
-                    3 -> Color(0xFF0088FF)  // Уникальное
-                    4 -> Color(0xFF6155F5)  // Мифическое
-                    5 -> Color(0xFFFF8D28)  // Легендарное
-                    else -> Color(0xFF8A8A8A)
-                }
-                repeat(5) { index ->
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = if (index < level) filledTint else Color(0xFFE0E0E0),
-                    )
-                }
+                RatingStars(
+                    rating = skill.proficiencyLevel ?: 0,
+                    size = 12,
+                    color = BarteryGreen
+                )
             }
         }
     }
 }
-
 @Composable
 private fun SkillsTabContent(
     skills: List<UserSkillDto>,
@@ -886,7 +889,6 @@ private fun SkillsTabContent(
         }
     }
 }
-
 @Composable
 private fun SkillItem(
     skill: UserSkillDto,
@@ -894,39 +896,46 @@ private fun SkillItem(
     isDeleting: Boolean
 ) {
     val canDelete = skill.skillId != null
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (canDelete) Color.White else Color(0xFFF5F5F5),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (canDelete) BarteryBorder else Color(0xFFE0E0E0)),
+        border = BorderStroke(
+            1.dp,
+            if (canDelete) BarteryBorder else Color(0xFFE0E0E0)
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .then(
                 if (canDelete) {
                     Modifier.pointerInput(Unit) {
                         detectTapGestures(
-                            onLongPress = {
-                                Log.d("Bartery-ProfileScreen", "Long press detected on skill: ${skill.skillName} (id: ${skill.skillId})")
-                                onLongClick()
-                            }
+                            onLongPress = { onLongClick() }
                         )
                     }
-                } else {
-                    Modifier
-                }
+                } else Modifier
             ),
         shadowElevation = if (canDelete) 2.dp else 0.dp,
     ) {
         Box(modifier = Modifier.padding(24.dp)) {
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         skill.skillName ?: "Без названия",
                         color = BarteryTextPrimary,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
                     )
+
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BarteryChipBg,
@@ -939,6 +948,7 @@ private fun SkillItem(
                         )
                     }
                 }
+
                 Text(
                     text = skill.description ?: "Описание не указано.",
                     color = BarteryTextMuted,
@@ -946,40 +956,26 @@ private fun SkillItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+
                 Text(
                     text = if (skill.type.equals("teach", true)) "Обучает" else "Изучает",
                     color = BarteryTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            // Proficiency level indicator (stars)
+
             Row(
                 modifier = Modifier.align(Alignment.BottomEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                val level = skill.proficiencyLevel ?: 0
-                val filledTint = when (level) {
-                    1 -> Color(0xFF8A8A8A)  // Обычное
-                    2 -> Color(0xFF34C759)  // Редкое
-                    3 -> Color(0xFF0088FF)  // Уникальное
-                    4 -> Color(0xFF6155F5)  // Мифическое
-                    5 -> Color(0xFFFF8D28)  // Легендарное
-                    else -> Color(0xFF8A8A8A)
-                }
-                repeat(5) { index ->
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = if (index < level) filledTint else Color(0xFFE0E0E0),
-                    )
-                }
+                RatingStars(
+                    rating = skill.proficiencyLevel ?: 0,
+                    size = 12,
+                    color = BarteryGreen
+                )
             }
         }
     }
 }
-
 @Composable
 private fun ExchangesTabContent(
     videoCalls: List<VideoCallDto>,
@@ -1113,41 +1109,44 @@ private fun VideoCallItem(
 
 @Composable
 private fun ReviewsTabContent(reviews: List<ReviewDto>) {
+
     if (reviews.isEmpty()) {
         Text("Отзывов пока нет.", color = BarteryTextMuted)
         return
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(360.dp)) {
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.height(360.dp)
+    ) {
         items(reviews, key = { it.id }) { review ->
+
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BarteryBorder),
+                border = BorderStroke(1.dp, BarteryBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+
                     Text(
-                        text = review.reviewerName?.takeIf { it.isNotBlank() } ?: review.reviewerUsername ?: "Пользователь",
+                        text = review.reviewerName
+                            ?.takeIf { it.isNotBlank() }
+                            ?: review.reviewerUsername
+                            ?: "Пользователь",
                         color = BarteryTextPrimary,
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val rating = review.rating ?: 0
-                        repeat(5) { index ->
-                            Text(
-                                text = "★",
-                                color = if (index < rating) {
-                                    Color(0xFFFFC107)
-                                } else {
-                                    Color(0xFFE0E0E0)
-                                },
-                                fontSize = 16.sp,
-                            )
-                        }
-                    }
+
+                    RatingStars(
+                        rating = review.rating ?: 0,
+                        size = 16,
+                        color = BarteryGreen
+                    )
+
                     Text(
                         text = review.comment ?: "Без комментария",
                         color = BarteryTextMuted,
@@ -1296,6 +1295,7 @@ private fun BadgeItem(
 private fun BadgesSection(
     badges: List<BadgeDto>,
     modifier: Modifier = Modifier,
+    onBadgeClick: ((BadgeDto) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1307,7 +1307,7 @@ private fun BadgesSection(
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.fillMaxWidth(),
         )
-        
+
         if (badges.isEmpty()) {
             Text(
                 text = "Пока нет достижений",
@@ -1325,7 +1325,15 @@ private fun BadgesSection(
                         BadgeItem(
                             badge = badge,
                             level = badge.level ?: 1,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (onBadgeClick != null) {
+                                        Modifier.clickable { onBadgeClick(badge) }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
                     }
                     // Fill empty spaces if less than 3 badges in row
@@ -1521,7 +1529,29 @@ private fun AddReviewDialog(
     )
 }
 
+@Composable
+fun RatingStars(
+    rating: Int,
+    max: Int = 5,
+    size: Int = 14,
+    color: Color = BarteryGreen
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(max) { index ->
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = null,
+                modifier = Modifier.size(size.dp),
+                tint = if (index < rating) color else Color(0xFFE0E0E0)
+            )
+        }
+    }
+}
 internal fun timeOnPlatform(createdAt: String?): String? {
+    Log.d("Bartery-ProfileTime", createdAt+"")
     if (createdAt == null) return null
     return try {
         val instant = Instant.parse(createdAt)

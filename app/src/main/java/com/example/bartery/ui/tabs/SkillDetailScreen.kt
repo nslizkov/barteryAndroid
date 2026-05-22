@@ -52,6 +52,7 @@ import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.model.UserProfileResponse
 import com.example.bartery.data.profile.model.UserSkillCatalogDto
 import com.example.bartery.navigation.MainRoute
+import com.example.bartery.ui.components.NetworkError
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -130,17 +131,11 @@ fun SkillDetailScreen(
             }
 
             state.error != null -> {
-                Box(
+                NetworkError(
+                    message = state.error,
+                    onRetry = { viewModel.refresh() },
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Ошибка: ${state.error}",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color.Red,
-                        ),
-                    )
-                }
+                )
             }
 
             state.skill != null -> {
@@ -682,6 +677,16 @@ private fun SimilarSkillCard(
         else -> "Начинающий"
     }
 
+    val initials = skill.fullName?.split(" ")?.let { parts ->
+        when {
+            parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+            skill.fullName.isNotBlank() -> skill.fullName.take(2).uppercase()
+            else -> skill.username.take(2).uppercase()
+        }
+    } ?: skill.username.take(2).uppercase()
+
+    val resolvedUrl = AppGraph.resolveImageUrl(skill.avatarUrl)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -697,13 +702,13 @@ private fun SimilarSkillCard(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top row: category, type, and level badges
+
+            // Top row: category, type, level
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Category badge
                 skill.categoryName?.let { categoryName ->
                     Box(
                         modifier = Modifier
@@ -723,18 +728,20 @@ private fun SimilarSkillCard(
                     }
                 }
 
-                // Type badge (teach/learn)
                 val typeText = if (skill.type.equals("teach", ignoreCase = true)) "Учит" else "Учится"
+
                 val typeBadgeColor = if (skill.type.equals("teach", ignoreCase = true)) {
                     BarteryGreen.copy(alpha = 0.1f)
                 } else {
                     BarteryBorder.copy(alpha = 0.3f)
                 }
+
                 val typeBadgeTextColor = if (skill.type.equals("teach", ignoreCase = true)) {
                     BarteryGreen
                 } else {
                     BarteryTextPrimary
                 }
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -752,7 +759,6 @@ private fun SimilarSkillCard(
                     )
                 }
 
-                // Level badge
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -797,17 +803,19 @@ private fun SimilarSkillCard(
                 }
             }
 
-            // Owner info row
+            // Owner row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Avatar placeholder
+
+                    // AVATAR FIXED HERE
                     Box(
                         modifier = Modifier
                             .size(24.dp)
@@ -815,22 +823,42 @@ private fun SimilarSkillCard(
                             .background(BarteryGreen.copy(alpha = 0.1f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val initials = skill.fullName?.split(" ")?.let { parts ->
-                            when {
-                                parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
-                                skill.fullName.isNotEmpty() -> skill.fullName.take(2).uppercase()
-                                else -> skill.username.take(2).uppercase()
-                            }
-                        } ?: skill.username.take(2).uppercase()
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                lineHeight = 15.sp,
-                                color = BarteryGreen,
-                            ),
-                        )
+                        if (!resolvedUrl.isNullOrBlank()) {
+                            SubcomposeAsyncImage(
+                                model = resolvedUrl,
+                                contentDescription = "Avatar of ${skill.username}",
+                                imageLoader = AppGraph.imageLoader,
+                                modifier = Modifier.fillMaxSize(),
+                                loading = {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = BarteryGreen
+                                        )
+                                    )
+                                },
+                                error = {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = BarteryGreen
+                                        )
+                                    )
+                                }
+                            )
+                        } else {
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    color = BarteryGreen
+                                )
+                            )
+                        }
                     }
+
                     Text(
                         text = skill.fullName?.takeIf { it.isNotBlank() } ?: skill.username,
                         style = MaterialTheme.typography.bodySmall.copy(
@@ -840,28 +868,6 @@ private fun SimilarSkillCard(
                         ),
                     )
                 }
-
-                /*
-                // Rating placeholder
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = BarteryGreen,
-                    )
-                    Text(
-                        text = "4.8",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
-                            color = BarteryTextPrimary,
-                        ),
-                    )
-                }
-                */
             }
         }
     }

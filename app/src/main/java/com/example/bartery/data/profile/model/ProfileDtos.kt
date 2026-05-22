@@ -191,8 +191,21 @@ data class BadgeDto(
     @Json(name = "level") val level: Int? = null,
 )
 
+// Badge with statistics for the all badges endpoint
+data class BadgeWithStatsDto(
+    @Json(name = "id") val id: Long,
+    @Json(name = "name") val name: String,
+    //@Json(name = "description") val description: String?,
+    @Json(name = "image_url") val imageUrl: String? = null,
+    @Json(name = "criteria") val criteria: String? = null,
+    @Json(name = "level") val level: Int? = null,
+    @Json(name = "user_count") val userCount: Int,
+    @Json(name = "total_users") val totalUsers: Int,
+    @Json(name = "percentage") val percentage: Float,
+)
+
 data class BadgesResponse(
-    @Json(name = "badges") val badges: List<BadgeDto> = emptyList(),
+    @Json(name = "badges") val badges: List<BadgeWithStatsDto> = emptyList(),
 )
 
 data class UserBadgesResponse(

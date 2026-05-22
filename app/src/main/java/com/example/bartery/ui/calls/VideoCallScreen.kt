@@ -5,40 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -48,13 +25,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.core.fcm.ACTION_CALL_ENDED
 import com.example.bartery.core.fcm.ACTION_CALL_CANCELLED
-import com.example.bartery.ui.theme.BarteryBg
-import com.example.bartery.ui.theme.BarteryGreen
-import com.example.bartery.ui.theme.BarteryTextMuted
-import com.example.bartery.ui.theme.BarteryTextPrimary
+import com.example.bartery.core.fcm.ACTION_CALL_DECLINED
+import com.example.bartery.ui.components.NetworkError
+import com.example.bartery.ui.components.NetworkErrorCompact
+import com.example.bartery.ui.theme.*
 
 private const val TAG = "Bartery-VideoCallScreen"
 
@@ -62,6 +40,7 @@ private const val TAG = "Bartery-VideoCallScreen"
 fun VideoCallScreen(
     calleeId: Long,
     calleeName: String,
+    calleeAvatarUrl: String? = null,
     modifier: Modifier = Modifier,
     navController: NavController? = null,
     viewModel: VideoCallViewModel = viewModel(
@@ -71,67 +50,65 @@ fun VideoCallScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
 
+    val resolvedAvatar = AppGraph.resolveImageUrl(calleeAvatarUrl)
+
+    val initials = calleeName.split(" ").let { parts ->
+        when {
+            parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+            calleeName.isNotBlank() -> calleeName.take(2).uppercase()
+            else -> "??"
+        }
+    }
+
     LaunchedEffect(calleeId) {
         Log.d(TAG, "VideoCallScreen launched for calleeId=$calleeId")
         viewModel.startCall(calleeId, calleeName)
     }
 
-    // Handle navigation to Jitsi meeting
-    LaunchedEffect(state.shouldNavigateToJitsi) {
-        if (state.shouldNavigateToJitsi && !state.roomName.isNullOrEmpty()) {
-            viewModel.resetNavigateToJitsi()
-            val currentCallId = state.callId
-            if (currentCallId != null) {
-                navController?.navigate("jitsi_meeting/${state.roomName}/$currentCallId/$calleeName") {
-                    popUpTo("video_call/$calleeId/$calleeName") { inclusive = true }
+    // Register broadcast receiver for call declined notification
+    DisposableEffect(Unit) {
+        val callDeclinedReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ACTION_CALL_DECLINED) {
+                    Log.d(TAG, "Call declined notification received, updating UI")
+                    viewModel.handleCallDeclined()
                 }
             }
         }
-    }
 
-    // Handle closing the screen
-    LaunchedEffect(state.shouldClose) {
-        if (state.shouldClose) {
-            viewModel.resetShouldClose()
-            navController?.popBackStack()
+        val filterDeclined = IntentFilter(ACTION_CALL_DECLINED)
+        LocalBroadcastManager.getInstance(context).registerReceiver(callDeclinedReceiver, filterDeclined)
+
+        onDispose {
+            LocalBroadcastManager.getInstance(context).unregisterReceiver(callDeclinedReceiver)
         }
     }
 
-    // Listen for call ended broadcasts (remote end)
-    val callEndedReceiver = remember {
-        object : BroadcastReceiver() {
+    // Register broadcast receiver for call ended notification (when other user hangs up)
+    DisposableEffect(Unit) {
+        val callEndedReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == ACTION_CALL_ENDED) {
-                    Log.d(TAG, "Call ended notification received, closing video call screen")
-                    navController?.popBackStack()
+                    Log.d(TAG, "Call ended notification received, updating UI")
+                    viewModel.handleCallEnded()
                 }
             }
         }
-    }
 
-    // Listen for call cancelled broadcasts (remote cancel)
-    val callCancelledReceiver = remember {
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == ACTION_CALL_CANCELLED) {
-                    Log.d(TAG, "Call cancelled notification received, closing video call screen")
-                    navController?.popBackStack()
-                }
-            }
-        }
-    }
+        val filterEnded = IntentFilter(ACTION_CALL_ENDED)
+        LocalBroadcastManager.getInstance(context).registerReceiver(callEndedReceiver, filterEnded)
 
-    DisposableEffect(Unit) {
-        val callEndedFilter = IntentFilter(ACTION_CALL_ENDED)
-        LocalBroadcastManager.getInstance(context).registerReceiver(callEndedReceiver, callEndedFilter)
-        val callCancelledFilter = IntentFilter(ACTION_CALL_CANCELLED)
-        LocalBroadcastManager.getInstance(context).registerReceiver(callCancelledReceiver, callCancelledFilter)
-        Log.d(TAG, "Registered call ended and cancelled receivers")
-        
         onDispose {
             LocalBroadcastManager.getInstance(context).unregisterReceiver(callEndedReceiver)
-            LocalBroadcastManager.getInstance(context).unregisterReceiver(callCancelledReceiver)
-            Log.d(TAG, "Unregistered call ended and cancelled receivers")
+        }
+    }
+
+    // Handle call declined/cancelled/ended state - navigate back
+    LaunchedEffect(state.shouldClose) {
+        if (state.shouldClose) {
+            Log.d(TAG, "shouldClose triggered, navigating back")
+            navController?.popBackStack()
+            viewModel.resetShouldClose()
         }
     }
 
@@ -146,12 +123,35 @@ fun VideoCallScreen(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = 32.dp),
         ) {
-            // Animated calling indicator
-            CallingAnimation()
+
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(BarteryGreen.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!resolvedAvatar.isNullOrBlank()) {
+                    SubcomposeAsyncImage(
+                        model = resolvedAvatar,
+                        imageLoader = AppGraph.imageLoader,
+                        contentDescription = "Avatar",
+                        modifier = Modifier.fillMaxSize(),
+                        loading = { Text(initials) },
+                        error = { Text(initials) }
+                    )
+                } else {
+                    Text(
+                        text = initials,
+                        color = BarteryGreen,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // User name
             Text(
                 text = calleeName,
                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -164,30 +164,35 @@ fun VideoCallScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Calling status text
-            Text(
-                text = when {
-                    state.isLoading -> "Подключение..."
-                    state.isCalling -> "Вызываем..."
-                    state.isCallCancelled -> "Звонок отменён"
-                    state.isCallAccepted -> "Звонок принят!"
-                    state.error != null -> state.error!!
-                    else -> "Вызываем..."
-                },
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                ),
-                color = if (state.error != null) MaterialTheme.colorScheme.error else BarteryTextMuted,
-                textAlign = TextAlign.Center,
-            )
+            if (state.error != null) {
+                NetworkErrorCompact(
+                    message = state.error,
+                    onRetry = { viewModel.startCall(calleeId, calleeName) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    text = when {
+                        state.isLoading -> "Подключение..."
+                        state.isCalling -> "Вызываем..."
+                        state.isCallDeclined -> "Звонок отклонён"
+                        state.isCallCancelled -> "Звонок отменён"
+                        state.isCallAccepted -> "Звонок принят!"
+                        state.isCallEnded -> "Звонок завершён"
+                        else -> "Вызываем..."
+                    },
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                    color = BarteryTextMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            // Cancel call button
-            if (state.isCalling && !state.isLoading) {
+            // Show cancel button only when calling and not declined/cancelled/ended
+            if (state.isCalling && !state.isLoading && !state.isCallDeclined && !state.isCallCancelled && !state.isCallEnded) {
                 IconButton(
                     onClick = {
-                        Log.d(TAG, "Cancel call button clicked")
                         viewModel.cancelCall()
                     },
                     modifier = Modifier
@@ -198,82 +203,20 @@ fun VideoCallScreen(
                     Icon(
                         imageVector = Icons.Default.CallEnd,
                         contentDescription = "Отменить звонок",
-                        modifier = Modifier.size(32.dp),
                         tint = Color.White,
+                        modifier = Modifier.size(32.dp),
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    text = "Отменить звонок",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = BarteryTextMuted,
-                )
+                Text("Отменить звонок", color = BarteryTextMuted)
             }
 
-            // Loading indicator
             if (state.isLoading) {
                 Spacer(modifier = Modifier.height(24.dp))
-                CircularProgressIndicator(
-                    modifier = Modifier.size(48.dp),
-                    color = BarteryGreen,
-                )
+                CircularProgressIndicator(color = BarteryGreen)
             }
-        }
-    }
-}
-
-@Composable
-fun CallingAnimation() {
-    val infiniteTransition = rememberInfiniteTransition(label = "calling")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "scale",
-    )
-
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "alpha",
-    )
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(120.dp),
-    ) {
-        // Outer pulsing circle
-        Box(
-            modifier = Modifier
-                .size(100.dp)
-                .scale(scale)
-                .clip(CircleShape)
-                .background(BarteryGreen.copy(alpha = alpha)),
-        )
-
-        // Inner circle with icon
-        Box(
-            modifier = Modifier
-                .size(80.dp)
-                .clip(CircleShape)
-                .background(BarteryGreen),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Videocam,
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = Color.White,
-            )
         }
     }
 }

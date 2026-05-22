@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +56,7 @@ import com.example.bartery.core.fcm.ACTION_NEW_MESSAGE
 import com.example.bartery.data.profile.ProfileRepository
 import com.example.bartery.data.profile.model.ConversationDto
 import com.example.bartery.navigation.MainRoute
+import com.example.bartery.ui.components.*
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryGreen
@@ -226,37 +229,45 @@ private fun ErrorState(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = if (isAuthError) "Требуется авторизация" else "Ошибка загрузки",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.error,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = error,
-            style = MaterialTheme.typography.bodyMedium,
-            color = BarteryTextMuted,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        if (isAuthError) {
-            Button(onClick = onLogin) {
+    if (isAuthError) {
+        Column(
+            modifier = modifier
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "Требуется авторизация",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = BarteryTextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = BarteryTextMuted,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = onLogin,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BarteryGreen,
+                ),
+            ) {
                 Text("Войти в аккаунт")
             }
-        } else {
-            Button(onClick = onRetry) {
-                Text("Попробовать снова")
-            }
         }
+    } else {
+        NetworkError(
+            message = error,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
     }
 }
 

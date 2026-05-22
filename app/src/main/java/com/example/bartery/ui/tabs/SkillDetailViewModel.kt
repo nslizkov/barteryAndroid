@@ -86,21 +86,28 @@ class SkillDetailViewModel(
                         loading = false,
                         skill = targetSkill,
                         ownerProfile = when (ownerResult) {
-                            is NetworkResult.Success -> ownerResult.value
-                            is NetworkResult.Error -> null
+                            is NetworkResult.Success -> {
+                                Log.d(TAG, "Owner profile loaded: ${ownerResult.value.user.username}")
+                                ownerResult.value
+                            }
+                            is NetworkResult.Error -> {
+                                Log.e(TAG, "Failed to load owner profile: ${ownerResult.message}")
+                                null
+                            }
                         },
                         ownerAverageRating = ownerAverageRating,
                         similarSkills = similarSkills,
                         error = when (ownerResult) {
-                            is NetworkResult.Error -> "Ошибка загрузки профиля: ${ownerResult.message}"
+                            is NetworkResult.Error -> "Ошибка загрузки профиля"
                             else -> null
                         },
                     )
                 }
                 is NetworkResult.Error -> {
+                    Log.e(TAG, "loadSkillDetails error: ${result.message} (code: ${result.httpCode})")
                     state = state.copy(
                         loading = false,
-                        error = "Ошибка загрузки: ${result.message}",
+                        error = "Ошибка загрузки навыка",
                     )
                 }
             }

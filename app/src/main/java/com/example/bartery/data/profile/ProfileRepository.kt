@@ -11,6 +11,7 @@ import com.example.bartery.data.profile.model.AddSkillRequest
 import com.example.bartery.data.profile.model.AddSkillResponse
 import com.example.bartery.data.profile.model.AvatarUploadResponse
 import com.example.bartery.data.profile.model.BadgeDto
+import com.example.bartery.data.profile.model.BadgesResponse
 import com.example.bartery.data.profile.model.CallActionResponse
 import com.example.bartery.data.profile.model.CompletedCallsCountResponse
 import com.example.bartery.data.profile.model.ConversationsResponse
@@ -190,6 +191,9 @@ class ProfileRepository(
 
     suspend fun getUserBadges(userId: Long): NetworkResult<UserBadgesResponse> =
         safeApiCall(moshi) { api.getUserBadges(userId) }
+
+    suspend fun getAllBadges(): NetworkResult<BadgesResponse> =
+        safeApiCall(moshi) { api.getAllBadges() }
 
     // Messages operations
     suspend fun getConversations(): NetworkResult<ConversationsResponse> {

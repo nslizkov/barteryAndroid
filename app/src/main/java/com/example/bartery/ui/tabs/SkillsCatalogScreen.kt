@@ -49,6 +49,7 @@ import androidx.navigation.NavController
 import coil.compose.SubcomposeAsyncImage
 import com.example.bartery.AppGraph
 import com.example.bartery.data.profile.model.UserSkillCatalogDto
+import com.example.bartery.ui.components.NetworkError
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryChipBg
@@ -247,17 +248,11 @@ fun SkillsCatalogScreen(
                 CircularProgressIndicator(color = BarteryGreen)
             }
         } else if (state.error != null) {
-            Box(
+            NetworkError(
+                message = state.error,
+                onRetry = { viewModel.refresh() },
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Ошибка: ${state.error}",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = Color.Red,
-                    ),
-                )
-            }
+            )
         } else if (skillsList.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),

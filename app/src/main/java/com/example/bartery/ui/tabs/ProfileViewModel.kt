@@ -73,269 +73,6 @@ class ProfileViewModel(
         }
     }
 
-    fun onTabSelected(tab: ProfileTab) {
-        state = state.copy(selectedTab = tab)
-    }
-
-    fun showEditDialog() {
-        val p = state.profile ?: return
-        state = state.copy(
-            showEditDialog = true,
-            editFullName = p.fullName.orEmpty(),
-            editBio = p.bio.orEmpty(),
-            editAvatarUrl = p.avatarUrl.orEmpty(),
-        )
-    }
-
-    fun hideEditDialog() {
-        state = state.copy(showEditDialog = false)
-    }
-
-    fun showAddSkillDialog() {
-        state = state.copy(showAddSkillDialog = true)
-    }
-
-    fun hideAddSkillDialog() {
-        state = state.copy(showAddSkillDialog = false)
-    }
-
-    fun setSkillError(error: String?) {
-        state = state.copy(skillError = error)
-    }
-
-    fun showDeleteDialog(skill: UserSkillDto) {
-        Log.d(TAG, "showDeleteDialog called for skill: ${skill.skillName} (id: ${skill.skillId})")
-        state = state.copy(showDeleteDialog = true, skillToDelete = skill)
-    }
-
-    fun hideDeleteDialog() {
-        Log.d(TAG, "hideDeleteDialog called")
-        state = state.copy(showDeleteDialog = false, skillToDelete = null)
-    }
-
-    fun showAddReviewDialog() {
-        Log.d(TAG, "showAddReviewDialog called")
-        state = state.copy(
-            showAddReviewDialog = true,
-            reviewComment = "",
-            reviewRating = 5
-        )
-    }
-
-    fun hideAddReviewDialog() {
-        state = state.copy(showAddReviewDialog = false)
-    }
-
-    fun onReviewCommentChange(value: String) {
-        state = state.copy(reviewComment = value)
-    }
-
-    fun onReviewRatingChange(value: Int) {
-        state = state.copy(reviewRating = value.coerceIn(1, 5))
-    }
-
-    fun submitReview() {
-        Log.d(TAG, "submitReview called: profileId=${state.profile?.id}, rating=${state.reviewRating}, comment='${state.reviewComment}'")
-        val targetUserId = state.profile?.id
-        val comment = state.reviewComment.trim()
-        val rating = state.reviewRating
-
-        if (targetUserId == null) {
-            Log.e(TAG, "submitReview: targetUserId is null")
-            state = state.copy(error = "Не удалось определить пользователя")
-            return
-        }
-
-        // Rating is required (1-5), comment is optional
-        if (rating !in 1..5) {
-            Log.e(TAG, "submitReview: invalid rating: $rating")
-            state = state.copy(error = "Оценка должна быть от 1 до 5")
-            return
-        }
-
-        viewModelScope.launch {
-            Log.d(TAG, "submitReview: setting submittingReview=true")
-            state = state.copy(submittingReview = true, error = null)
-            Log.d(TAG, "submitReview: calling repository.createReview")
-            when (val result = repository.createReview(targetUserId, rating, comment.ifBlank { null })) {
-                is NetworkResult.Success -> {
-                    Log.d(TAG, "submitReview: API success, review created")
-                    // Refresh reviews after successful submission
-                    loadUserProfile(targetUserId)
-                    hideAddReviewDialog()
-                    state = state.copy(submittingReview = false)
-                }
-                is NetworkResult.Error -> {
-                    Log.e(TAG, "submitReview: API error: ${result.message} (code: ${result.httpCode})")
-                    state = state.copy(submittingReview = false, error = result.message)
-                }
-            }
-        }
-    }
-
-    fun addSkill(
-        skillId: Long,
-        type: String,
-        proficiencyLevel: Int? = null,
-        description: String? = null,
-        onSuccess: () -> Unit = {}
-    ) {
-        Log.d(TAG, "addSkill called: skillId=$skillId, type=$type, proficiency=$proficiencyLevel")
-        if (state.addingSkill) {
-            Log.d(TAG, "Already adding skill, returning early")
-            return
-        }
-        viewModelScope.launch {
-            Log.d(TAG, "Starting addSkill coroutine")
-            state = state.copy(addingSkill = true, skillError = null)
-            Log.d(TAG, "State updated: addingSkill=true")
-            when (val result = repository.addSkill(skillId, type, proficiencyLevel, description)) {
-                is NetworkResult.Success -> {
-                    Log.d(TAG, "addSkill API succeeded: ${result.value}")
-                    loadMyProfile()
-                    onSuccess()
-                    state = state.copy(addingSkill = false)
-                    Log.d(TAG, "Profile reloaded and success callback invoked")
-                }
-                is NetworkResult.Error -> {
-                    Log.e(TAG, "addSkill API failed: ${result.message} (code: ${result.httpCode})")
-                    state = state.copy(addingSkill = false, skillError = result.message)
-                }
-            }
-        }
-    }
-
-    fun deleteSkill(skillId: Long) {
-        Log.d(TAG, "deleteSkill called for skillId: $skillId, deletingSkill: ${state.deletingSkill}")
-        if (state.deletingSkill) {
-            Log.d(TAG, "Already deleting, returning early")
-            return
-        }
-        viewModelScope.launch {
-            Log.d(TAG, "Starting deleteSkill coroutine for skillId: $skillId")
-            state = state.copy(deletingSkill = true, skillError = null)
-            Log.d(TAG, "State updated: deletingSkill=true")
-            when (val result = repository.deleteSkill(skillId)) {
-                is NetworkResult.Success -> {
-                    Log.d(TAG, "deleteSkill API succeeded: ${result.value.message}")
-                    loadMyProfile()
-                    hideDeleteDialog()
-                    Log.d(TAG, "Profile reloaded and dialog hidden")
-                }
-                is NetworkResult.Error -> {
-                    Log.e(TAG, "deleteSkill API failed: ${result.message} (code: ${result.httpCode})")
-                    state = state.copy(deletingSkill = false, skillError = result.message)
-                }
-            }
-        }
-    }
-
-    fun updateVideoCallStatus(callId: Long, status: String) {
-        viewModelScope.launch {
-            when (val result = repository.updateVideoCall(callId, status)) {
-                is NetworkResult.Success -> {
-                    val videoCallsResult = repository.getVideoCalls()
-                    val updatedCalls = when (videoCallsResult) {
-                        is NetworkResult.Success -> videoCallsResult.value.calls
-                        is NetworkResult.Error -> state.videoCalls
-                    }
-                    state = state.copy(videoCalls = updatedCalls)
-                }
-                is NetworkResult.Error -> {}
-            }
-        }
-    }
-
-    fun onEditFullNameChange(value: String) { state = state.copy(editFullName = value) }
-    fun onEditBioChange(value: String) { state = state.copy(editBio = value) }
-    fun onEditAvatarUrlChange(value: String) { state = state.copy(editAvatarUrl = value) }
-
-    fun onAvatarSelected(uri: Uri) {
-        Log.d(TAG, "onAvatarSelected: $uri")
-        state = state.copy(selectedAvatarUri = uri, uploadingAvatar = true, error = null)
-        viewModelScope.launch {
-            when (val result = repository.uploadAvatar(uri)) {
-                is NetworkResult.Success -> {
-                    Log.d(TAG, "Avatar uploaded successfully: ${result.value.avatarUrl}")
-                    Log.d(TAG, "Response user object: ${result.value.user}")
-                    Log.d(TAG, "Current profile before update: ${state.profile?.avatarUrl}")
-                    
-                    // Always create a new profile object with the updated avatarUrl
-                    val currentProfile = state.profile
-                    val updatedProfile = if (currentProfile != null) {
-                        currentProfile.copy(avatarUrl = result.value.avatarUrl)
-                    } else {
-                        result.value.user
-                    }
-                    Log.d(TAG, "Updated profile avatarUrl: ${updatedProfile?.avatarUrl}")
-                    
-                    if (updatedProfile != null) {
-                        state = state.copy(
-                            profile = updatedProfile,
-                            editAvatarUrl = result.value.avatarUrl,
-                            uploadingAvatar = false,
-                            selectedAvatarUri = null,
-                        )
-                        Log.d(TAG, "State updated, profile avatarUrl: ${state.profile?.avatarUrl}")
-                    } else {
-                        Log.w(TAG, "Could not create updated profile, reloading from server")
-                        // Fallback: reload profile from server
-                        loadMyProfile()
-                        state = state.copy(uploadingAvatar = false, selectedAvatarUri = null)
-                    }
-                }
-                is NetworkResult.Error -> {
-                    Log.e(TAG, "Avatar upload failed: ${result.message}")
-                    state = state.copy(
-                        uploadingAvatar = false,
-                        selectedAvatarUri = null,
-                        error = result.message,
-                    )
-                }
-            }
-        }
-    }
-
-    fun onAvatarClick() {
-        Log.d(TAG, "onAvatarClick: triggering avatar picker")
-        // This will be handled by the ActivityResultLauncher in the Screen
-    }
-
-    fun saveProfile() {
-        if (!state.isOwnProfile || state.saving) return
-        viewModelScope.launch {
-            state = state.copy(saving = true, error = null)
-            when (val result = repository.updateMyProfile(state.editFullName, state.editBio, state.editAvatarUrl)) {
-                is NetworkResult.Success -> {
-                    val updated = result.value.user
-                    state = state.copy(
-                        saving = false,
-                        showEditDialog = false,
-                        profile = updated,
-                        error = null,
-                    )
-                }
-                is NetworkResult.Error -> {
-                    state = state.copy(saving = false, error = result.message)
-                }
-            }
-        }
-    }
-
-    fun logout() {
-        Log.d(TAG, "logout() called")
-        viewModelScope.launch {
-            when (val result = authRepository.logout()) {
-                is NetworkResult.Success -> {
-                    Log.d(TAG, "Logout successful")
-                }
-                is NetworkResult.Error -> {
-                    Log.e(TAG, "Logout failed: ${result.message} (code: ${result.httpCode})")
-                }
-            }
-        }
-    }
-
     fun refresh() {
         if (targetUserId != null) {
             loadUserProfile(targetUserId)
@@ -528,6 +265,268 @@ class ProfileViewModel(
         }
     }
 
+    fun onTabSelected(tab: ProfileTab) {
+        state = state.copy(selectedTab = tab)
+    }
+
+    fun showEditDialog() {
+        val p = state.profile ?: return
+        state = state.copy(
+            showEditDialog = true,
+            editFullName = p.fullName.orEmpty(),
+            editBio = p.bio.orEmpty(),
+            editAvatarUrl = p.avatarUrl.orEmpty(),
+        )
+    }
+
+    fun hideEditDialog() {
+        state = state.copy(showEditDialog = false)
+    }
+
+    fun showAddSkillDialog() {
+        state = state.copy(showAddSkillDialog = true)
+    }
+
+    fun hideAddSkillDialog() {
+        state = state.copy(showAddSkillDialog = false)
+    }
+
+    fun setSkillError(error: String?) {
+        state = state.copy(skillError = error)
+    }
+
+    fun showDeleteDialog(skill: UserSkillDto) {
+        Log.d(TAG, "showDeleteDialog called for skill: ${skill.skillName} (id: ${skill.skillId})")
+        state = state.copy(showDeleteDialog = true, skillToDelete = skill)
+    }
+
+    fun hideDeleteDialog() {
+        Log.d(TAG, "hideDeleteDialog called")
+        state = state.copy(showDeleteDialog = false, skillToDelete = null)
+    }
+
+    fun showAddReviewDialog() {
+        Log.d(TAG, "showAddReviewDialog called")
+        state = state.copy(
+            showAddReviewDialog = true,
+            reviewComment = "",
+            reviewRating = 5
+        )
+    }
+
+    fun hideAddReviewDialog() {
+        state = state.copy(showAddReviewDialog = false)
+    }
+
+    fun onReviewCommentChange(value: String) {
+        state = state.copy(reviewComment = value)
+    }
+
+    fun onReviewRatingChange(value: Int) {
+        state = state.copy(reviewRating = value.coerceIn(1, 5))
+    }
+
+    fun submitReview() {
+        Log.d(TAG, "submitReview called: profileId=${state.profile?.id}, rating=${state.reviewRating}, comment='${state.reviewComment}'")
+        val targetUserId = state.profile?.id
+        val comment = state.reviewComment.trim()
+        val rating = state.reviewRating
+        
+        if (targetUserId == null) {
+            Log.e(TAG, "submitReview: targetUserId is null")
+            state = state.copy(error = "Не удалось определить пользователя")
+            return
+        }
+        
+        // Rating is required (1-5), comment is optional
+        if (rating !in 1..5) {
+            Log.e(TAG, "submitReview: invalid rating: $rating")
+            state = state.copy(error = "Оценка должна быть от 1 до 5")
+            return
+        }
+        
+        viewModelScope.launch {
+            Log.d(TAG, "submitReview: setting submittingReview=true")
+            state = state.copy(submittingReview = true, error = null)
+            Log.d(TAG, "submitReview: calling repository.createReview")
+            when (val result = repository.createReview(targetUserId, rating, comment.ifBlank { null })) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "submitReview: API success, review created")
+                    // Refresh reviews after successful submission
+                    loadUserProfile(targetUserId)
+                    hideAddReviewDialog()
+                    state = state.copy(submittingReview = false)
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "submitReview: API error: ${result.message} (code: ${result.httpCode})")
+                    state = state.copy(submittingReview = false, error = result.message)
+                }
+            }
+        }
+    }
+
+    fun addSkill(
+        skillId: Long,
+        type: String,
+        proficiencyLevel: Int? = null,
+        description: String? = null,
+        onSuccess: () -> Unit = {}
+    ) {
+        Log.d(TAG, "addSkill called: skillId=$skillId, type=$type, proficiency=$proficiencyLevel")
+        if (state.addingSkill) {
+            Log.d(TAG, "Already adding skill, returning early")
+            return
+        }
+        viewModelScope.launch {
+            Log.d(TAG, "Starting addSkill coroutine")
+            state = state.copy(addingSkill = true, skillError = null)
+            Log.d(TAG, "State updated: addingSkill=true")
+            when (val result = repository.addSkill(skillId, type, proficiencyLevel, description)) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "addSkill API succeeded: ${result.value}")
+                    loadMyProfile()
+                    onSuccess()
+                    state = state.copy(addingSkill = false)
+                    Log.d(TAG, "Profile reloaded and success callback invoked")
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "addSkill API failed: ${result.message} (code: ${result.httpCode})")
+                    state = state.copy(addingSkill = false, skillError = result.message)
+                }
+            }
+        }
+    }
+
+    fun deleteSkill(skillId: Long) {
+        Log.d(TAG, "deleteSkill called for skillId: $skillId, deletingSkill: ${state.deletingSkill}")
+        if (state.deletingSkill) {
+            Log.d(TAG, "Already deleting, returning early")
+            return
+        }
+        viewModelScope.launch {
+            Log.d(TAG, "Starting deleteSkill coroutine for skillId: $skillId")
+            state = state.copy(deletingSkill = true, skillError = null)
+            Log.d(TAG, "State updated: deletingSkill=true")
+            when (val result = repository.deleteSkill(skillId)) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "deleteSkill API succeeded: ${result.value.message}")
+                    loadMyProfile()
+                    hideDeleteDialog()
+                    Log.d(TAG, "Profile reloaded and dialog hidden")
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "deleteSkill API failed: ${result.message} (code: ${result.httpCode})")
+                    state = state.copy(deletingSkill = false, skillError = result.message)
+                }
+            }
+        }
+    }
+
+    fun updateVideoCallStatus(callId: Long, status: String) {
+        viewModelScope.launch {
+            when (val result = repository.updateVideoCall(callId, status)) {
+                is NetworkResult.Success -> {
+                    val videoCallsResult = repository.getVideoCalls()
+                    val updatedCalls = when (videoCallsResult) {
+                        is NetworkResult.Success -> videoCallsResult.value.calls
+                        is NetworkResult.Error -> state.videoCalls
+                    }
+                    state = state.copy(videoCalls = updatedCalls)
+                }
+                is NetworkResult.Error -> {}
+            }
+        }
+    }
+
+    fun onEditFullNameChange(value: String) { state = state.copy(editFullName = value) }
+    fun onEditBioChange(value: String) { state = state.copy(editBio = value) }
+    fun onEditAvatarUrlChange(value: String) { state = state.copy(editAvatarUrl = value) }
+
+    fun onAvatarSelected(uri: Uri) {
+        Log.d(TAG, "onAvatarSelected: $uri")
+        state = state.copy(selectedAvatarUri = uri, uploadingAvatar = true, error = null)
+        viewModelScope.launch {
+            when (val result = repository.uploadAvatar(uri)) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "Avatar uploaded successfully: ${result.value.avatarUrl}")
+                    Log.d(TAG, "Response user object: ${result.value.user}")
+                    Log.d(TAG, "Current profile before update: ${state.profile?.avatarUrl}")
+                    
+                    // Always create a new profile object with the updated avatarUrl
+                    val currentProfile = state.profile
+                    val updatedProfile = if (currentProfile != null) {
+                        currentProfile.copy(avatarUrl = result.value.avatarUrl)
+                    } else {
+                        result.value.user
+                    }
+                    Log.d(TAG, "Updated profile avatarUrl: ${updatedProfile?.avatarUrl}")
+                    
+                    if (updatedProfile != null) {
+                        state = state.copy(
+                            profile = updatedProfile,
+                            editAvatarUrl = result.value.avatarUrl,
+                            uploadingAvatar = false,
+                            selectedAvatarUri = null,
+                        )
+                        Log.d(TAG, "State updated, profile avatarUrl: ${state.profile?.avatarUrl}")
+                    } else {
+                        Log.w(TAG, "Could not create updated profile, reloading from server")
+                        // Fallback: reload profile from server
+                        loadMyProfile()
+                        state = state.copy(uploadingAvatar = false, selectedAvatarUri = null)
+                    }
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "Avatar upload failed: ${result.message}")
+                    state = state.copy(
+                        uploadingAvatar = false,
+                        selectedAvatarUri = null,
+                        error = result.message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun onAvatarClick() {
+        Log.d(TAG, "onAvatarClick: triggering avatar picker")
+        // This will be handled by the ActivityResultLauncher in the Screen
+    }
+
+    fun saveProfile() {
+        if (!state.isOwnProfile || state.saving) return
+        viewModelScope.launch {
+            state = state.copy(saving = true, error = null)
+            when (val result = repository.updateMyProfile(state.editFullName, state.editBio, state.editAvatarUrl)) {
+                is NetworkResult.Success -> {
+                    val updated = result.value.user
+                    state = state.copy(
+                        saving = false,
+                        showEditDialog = false,
+                        profile = updated,
+                        error = null,
+                    )
+                }
+                is NetworkResult.Error -> {
+                    state = state.copy(saving = false, error = result.message)
+                }
+            }
+        }
+    }
+
+    fun logout() {
+        Log.d(TAG, "logout() called")
+        viewModelScope.launch {
+            when (val result = authRepository.logout()) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "Logout successful")
+                }
+                is NetworkResult.Error -> {
+                    Log.e(TAG, "Logout failed: ${result.message} (code: ${result.httpCode})")
+                }
+            }
+        }
+    }
 }
 
 class ProfileViewModelFactory(
@@ -557,4 +556,3 @@ internal fun mySkills(user: UserProfileDto): List<UserSkillDto> {
         .sortedByDescending { it.proficiencyLevel ?: 0 }
         .distinctBy { it.skillName?.lowercase() ?: it.skillId }
 }
-

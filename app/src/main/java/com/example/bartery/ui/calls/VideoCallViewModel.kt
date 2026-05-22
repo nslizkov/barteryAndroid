@@ -190,6 +190,21 @@ class VideoCallViewModel(
     }
 
     /**
+     * Handle call declined notification from push (callee rejected the call)
+     */
+    fun handleCallDeclined() {
+        Log.d(TAG, "Call declined by callee")
+        _state.update {
+            it.copy(
+                isCallDeclined = true,
+                isCalling = false,
+                isLoading = false,
+                shouldClose = true,
+            )
+        }
+    }
+
+    /**
      * Set up incoming call state
      */
     fun setupIncomingCall(callId: Long, roomName: String, callerId: Long, callerName: String) {

@@ -53,6 +53,7 @@ import com.example.bartery.ui.calls.IncomingCallScreen
 import com.example.bartery.ui.calls.JitsiMeetingScreen
 import com.example.bartery.ui.calls.VideoCallScreen
 import com.example.bartery.ui.tabs.AddSkillScreen
+import com.example.bartery.ui.tabs.BadgesScreen
 import com.example.bartery.ui.tabs.ChatScreen
 import com.example.bartery.ui.tabs.ChatsScreen
 import com.example.bartery.ui.tabs.ChatViewModel
@@ -266,6 +267,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
             composable(MainRoute.Profile.route) {
                 ProfileScreen(navController = navController, profileViewModel = profileViewModel)
             }
+
+            composable(MainRoute.Badges.route) {
+                BadgesScreen(navController = navController)
+            }
+
             composable(MainRoute.AddSkill.route) {
                 AddSkillScreen(onSkillAdded = { navController.popBackStack() }, viewModel = profileViewModel)
             }

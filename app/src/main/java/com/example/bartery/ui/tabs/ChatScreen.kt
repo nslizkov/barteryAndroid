@@ -71,6 +71,7 @@ import com.example.bartery.core.fcm.ACTION_NEW_MESSAGE
 import com.example.bartery.data.profile.model.ConversationDto
 import com.example.bartery.data.profile.model.MessageDto
 import com.example.bartery.navigation.MainRoute
+import com.example.bartery.ui.components.NetworkError
 import com.example.bartery.ui.theme.BarteryBg
 import com.example.bartery.ui.theme.BarteryBorder
 import com.example.bartery.ui.theme.BarteryGreen
@@ -158,6 +159,15 @@ fun ChatScreen(
         if (state.messages.isNotEmpty()) {
             listState.animateScrollToItem(state.messages.size - 1)
             Log.d(TAG, "Auto-scrolled to bottom: ${state.messages.size} messages")
+        }
+    }
+
+    // Periodically refresh messages to get updated read status
+    LaunchedEffect(userId) {
+        while (true) {
+            kotlinx.coroutines.delay(10_000) // Refresh every 10 seconds
+            Log.d(TAG, "Periodic refresh: checking for read status updates")
+            viewModel.refreshMessagesOnNewMessage()
         }
     }
     
@@ -379,9 +389,9 @@ fun ChatScreen(
                     }
 
                     state.error != null -> {
-                        Text(
-                            text = state.error!!,
-                            color = MaterialTheme.colorScheme.error,
+                        NetworkError(
+                            message = state.error,
+                            onRetry = { viewModel.loadMessages(userId) },
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -516,7 +526,7 @@ private fun MessageItem(
     message: MessageDto,
     isCurrentUser: Boolean,
 ) {
-    Log.d(TAG, "Rendering MessageItem: id=${message.id}, senderId=${message.senderId}, isCurrentUser=$isCurrentUser")
+    Log.d(TAG, "Rendering MessageItem: id=${message.id}, senderId=${message.senderId}, isCurrentUser=$isCurrentUser, isRead=${message.isRead}")
     val timeString = try {
         val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
         // Handle ISO 8601 with 'Z' timezone indicator by removing it
@@ -529,16 +539,39 @@ private fun MessageItem(
     }
     Log.d(TAG, "MessageItem rendered successfully: id=${message.id}")
 
+    // Determine if message is read (isRead == 1 means read)
+    val isRead = message.isRead == 1
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isCurrentUser) Arrangement.End else Arrangement.Start,
     ) {
+        // For current user's messages, adjust saturation based on read status
+        // Read messages: dark (full saturation), Unread messages: light (faded)
+        val backgroundColor = when {
+            isCurrentUser && isRead -> BarteryGreen
+            isCurrentUser && !isRead -> BarteryGreen.copy(alpha = 0.6f)
+            else -> Color(0xFFE4F3EA)
+        }
+
+        val textColor = when {
+            isCurrentUser && isRead -> Color.White
+            isCurrentUser && !isRead -> Color.White.copy(alpha = 0.85f)
+            else -> Color(0xFF002A17)
+        }
+
+        val timeColor = when {
+            isCurrentUser && isRead -> Color.White.copy(alpha = 0.7f)
+            isCurrentUser && !isRead -> Color.White.copy(alpha = 0.5f)
+            else -> BarteryTextMuted
+        }
+
         Surface(
             modifier = Modifier
                 .widthIn(max = 268.5.dp)
                 .heightIn(min = 40.dp),
             shape = RoundedCornerShape(16.dp),
-            color = if (isCurrentUser) BarteryGreen else Color(0xFFE4F3EA),
+            color = backgroundColor,
         ) {
             Column(
                 modifier = Modifier
@@ -552,7 +585,7 @@ private fun MessageItem(
                         fontSize = 14.sp,
                         lineHeight = 23.sp,
                     ),
-                    color = if (isCurrentUser) Color.White else Color(0xFF002A17),
+                    color = textColor,
                     maxLines = Int.MAX_VALUE,
                 )
 
@@ -566,7 +599,7 @@ private fun MessageItem(
                             fontSize = 10.sp,
                             lineHeight = 15.sp,
                         ),
-                        color = if (isCurrentUser) Color.White.copy(alpha = 0.7f) else BarteryTextMuted,
+                        color = timeColor,
                         textAlign = TextAlign.End,
                     )
                 }

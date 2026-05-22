@@ -1,5 +1,6 @@
 package com.example.bartery.ui.auth
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,8 @@ import com.example.bartery.data.auth.AuthRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+
+private const val TAG = "Bartery-AuthVM"
 
 class AuthViewModel(
     private val authRepository: AuthRepository,
@@ -74,7 +77,8 @@ class AuthViewModel(
                     _events.send(Event.Authed)
                 }
                 is NetworkResult.Error -> {
-                    state = state.copy(loading = false, error = result.message)
+                    Log.e(TAG, "Auth error: ${result.message} (code: ${result.httpCode})")
+                    state = state.copy(loading = false, error = result.message ?: "Ошибка авторизации")
                 }
             }
         }

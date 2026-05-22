@@ -4,6 +4,7 @@ import com.example.bartery.data.profile.model.AddSkillRequest
 import com.example.bartery.data.profile.model.AddSkillResponse
 import com.example.bartery.data.profile.model.AvatarUploadResponse
 import com.example.bartery.data.profile.model.BadgeDto
+import com.example.bartery.data.profile.model.BadgesResponse
 import com.example.bartery.data.profile.model.CompletedCallsCountResponse
 import com.example.bartery.data.profile.model.ConversationsResponse
 import com.example.bartery.data.profile.model.CreateCallRequest
@@ -91,6 +92,9 @@ interface ProfileApi {
     suspend fun createReview(@Body request: CreateReviewRequest): CreateReviewResponse
 
     // Badges endpoints
+    @GET("/api/badges")
+    suspend fun getAllBadges(): BadgesResponse
+    
     @GET("/api/badges/user/{userId}")
     suspend fun getUserBadges(@Path("userId") userId: Long): UserBadgesResponse
 }

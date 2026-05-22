@@ -72,7 +72,7 @@ class ChatViewModel(
                     Log.e(STATE_TAG, "Repository error: ${result.message} (code: ${result.httpCode})")
                     val errorMsg = when (result.httpCode) {
                         401 -> "Требуется авторизация. Пожалуйста, войдите в аккаунт."
-                        else -> result.message ?: "Ошибка загрузки диалогов"
+                        else -> "Ошибка загрузки диалогов"
                     }
                     _state.value = _state.value.copy(
                         loading = false,
@@ -107,7 +107,7 @@ class ChatViewModel(
                     Log.e(STATE_TAG, "Repository error: ${result.message} (code: ${result.httpCode})")
                     val errorMsg = when (result.httpCode) {
                         401 -> "Требуется авторизация. Пожалуйста, войдите в аккаунт."
-                        else -> result.message ?: "Ошибка загрузки сообщений"
+                        else -> "Ошибка загрузки сообщений"
                     }
                     _state.value = _state.value.copy(
                         loading = false,
